@@ -6,7 +6,7 @@
 
 | Dirección | Archivos | Qué muestra |
 |---|---|---|
-| `/mas` | `mas.html` + `mas.js` | Las secciones (lista `SECCIONES` de `mas.js`: cada módulo con pantalla en Más suma su fila ahí), buscador y Salir. |
+| `/mas` | `mas.html` + `mas.js` | Solo lo que se **configura** (Navil, 0.22), en tres grupos de cuadros (lista `GRUPOS` de `mas.js`): **Tu camino** (Identidad, Atributos, Objetivos y fases), **Tu plan** (Mi horario, Contadores, Desafíos) y **La app** (Tema, Ajustes, Apps que te atrapan, Copia, Historial, Nuevo ciclo). Buscador (usa nombre, descripción y claves) y aviso de copia. Lo que ya se abre desde otra pantalla NO va acá: Metas (Hoy, Progreso), Sueño (barra), Nivel y XP (Progreso), Organización (Hoy), Mi código (Progreso), Comida (Hoy) y Mis rutinas (mantener apretado el pilar Entrenamiento en Hoy). |
 | `/mas/historial` | `historial.html` + `historial.js` | Historial de cambios (lo que anotan los módulos con `comun/historial.js`), con filtros, como la v0.88.27. |
 | `/mas/ajustes` | `ajustes.html` + `ajustes.js` | Zona horaria, inicio de semana, límites de juego. |
 

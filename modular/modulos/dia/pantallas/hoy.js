@@ -115,7 +115,7 @@
     }
     const ic = p.estado === 'cumplido' ? '✓' : p.estado === 'tarde' ? '!' : p.estado === 'omitido' ? '✕' : p.estado === 'descanso' ? '–' : iniciado ? '<i class="punto-ambar"></i>' : ''
     const clases = ['pilar-bloque', p.estado, p.vencido ? 'vencido' : '', c && c.extra ? 'extra' : '', iniciado ? 'iniciado' : ''].filter(Boolean).join(' ')
-    return `<button type="button" class="${clases}" data-i="${i}" ${brillo(estadoBrilloPilar(p), i)} ${p.estado === 'descanso' ? 'disabled' : ''} aria-label="${esc(a.nombre)}">
+    return `<button type="button" class="${clases}" data-i="${i}" ${brillo(estadoBrilloPilar(p), i)} ${p.estado === 'descanso' ? (esEntreno ? 'aria-disabled="true"' : 'disabled') : ''} aria-label="${esc(a.nombre)}">
       <span class="pilar-cab"><span class="icono">${iconoPilar(a.id, a.tipo)}</span><span class="nombre">${esc(a.nombre)}</span></span><span class="detalle">${detalle}</span>${barrita}
       <span class="estado-ic" aria-hidden="true">${ic}</span>${c && p.estado !== 'descanso' && !esCelu ? '<span class="mas" role="button" aria-label="Más opciones">…</span>' : ''}</button>`
   }
@@ -126,7 +126,8 @@
     $('#pilares').innerHTML = d.pilares.map(filaPilar).join('')
     for (const b of $('#pilares').querySelectorAll('.pilar-bloque')) {
       const p = d.pilares[Number(b.dataset.i)]
-      b.onclick = (e) => { if (e.target.closest('.mas')) return detallePilar(p); tocarPilar(p, b) }
+      b.onclick = (e) => { if (b.dataset.largo) { delete b.dataset.largo; return } if (e.target.closest('.mas')) return detallePilar(p); tocarPilar(p, b) }
+      if (p.accion.tipo === 'entrenamiento') rutinasAlMantener(b)
     }
     $('#linea-noche').textContent = `Alistarse ${d.horas.alistarse} · dejo celu hasta ${d.horas.dejarCelu} · dormido ${d.horas.dormido}`
     const s = d.tarjetas.sueno
@@ -145,6 +146,17 @@
       dej.innerHTML = `Celu dejado a las ${esc(s.estaNoche.hora)}${s.estaNoche.cumplido ? ' · a tiempo' : ` · ${s.estaNoche.retrasoMinutos} min tarde`}. <button class="enlace">Deshacer</button>`
       dej.querySelector('button').onclick = seguro(async () => { await api('/api/sueno/deshacer', { noche: s.noche }); avisar('«Dejo celu» deshecho'); await recargar() })
     }
+  }
+
+  /** Pilar Entrenamiento: mantener apretado abre Mis rutinas (Más ya no la tiene). Tocar sigue empezando el entreno. */
+  function rutinasAlMantener(b) {
+    let largo = null
+    const soltar = () => { if (largo) { clearTimeout(largo); largo = null } }
+    b.onpointerdown = () => { delete b.dataset.largo; largo = setTimeout(() => { largo = null; b.dataset.largo = '1'; location.href = '/entreno' }, 480) }
+    b.onpointerup = soltar
+    b.onpointerleave = soltar
+    b.onpointercancel = soltar
+    b.oncontextmenu = (e) => e.preventDefault()
   }
 
   /** Tocar un pilar (tocarPilar de la vieja). */

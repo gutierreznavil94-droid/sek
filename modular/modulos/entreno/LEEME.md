@@ -1,7 +1,7 @@
 # Módulo entreno
 
 **Qué hace:** rutinas con bloques (ejercicio con series, calentamiento, temporizador, cronómetro de colgarse, rondas, casilla), ejercicios enlazados entre rutinas, el entreno en curso (series, descanso con 3·2·1 y sombra, relojes, peso de hoy, objetivo y sugerencia), XP extra por mejorar (récord +5, subir peso +10, tope 20), planes para empezar y las **series rápidas** (flexiones, dominadas) con cuota, extra y propuesta de subir.
-Pantallas (igual que la v0.88.27): `/entreno` (Mis rutinas: historial, rutinas, ideas, «Elegir cómo empezar»), `/entreno/historial` (entrenos pasados, solo lectura), `/entreno/rutina?id=` (editor con guardado automático, enlaces y gráfico de progreso), `/entreno/sesion` (entreno en curso a pantalla completa; el pilar Entreno de Hoy lleva acá), `/entreno/series` (contadores).
+Pantallas (igual que la v0.88.27): `/entreno` (Mis rutinas: historial, rutinas, ideas, «Elegir cómo empezar»), `/entreno/historial` (entrenos pasados, solo lectura), `/entreno/rutina?id=` (editor con guardado automático, enlaces y gráfico de progreso), `/entreno/sesion` (entreno en curso a pantalla completa; tocar el pilar Entreno de Hoy lleva acá; mantenerlo apretado abre `/entreno`, que ya no está en Más), `/entreno/series` (contadores).
 
 ## Lo que ofrece su ventanilla (`ventanilla/index.js`)
 
