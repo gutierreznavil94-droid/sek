@@ -1,6 +1,6 @@
-// Pantalla Sueño, igual que la v0.88.27 (Sueno.tsx de la app vieja) pero en HTML+JS.
-// Anoche (tocar corrige), el gráfico de noches (semana, mes, ciclo), «Tu adaptación» con el samurái junto a la cama
-// (escena.js), cómo vas mejorando y los ajustes del sueño. Pide todo a /api/sueno (las rutas de su módulo).
+// Pantalla Sueño (0.23): para VER cómo dormiste. Anoche (duración, a horario o tarde, las tres horas y contra el
+// objetivo; tocar corrige), cómo vas mejorando en tres cuadritos, el gráfico de noches (semana, mes, ciclo; verde si
+// llegaste al objetivo), «Tu adaptación» chica con el samurái (escena.js; «Leer más» la abre) y los ajustes en el ⚙. Pide todo a /api/sueno (las rutas de su módulo).
 (function () {
   'use strict'
   const { api, $, seguro } = SEK
@@ -14,9 +14,12 @@
   let rango = 'semana'
   let semanaViendo = null
   let editandoAdaptacion = false
+  let adaptAbierta = false
 
   const hora = (min) => { const m = ((Math.round(min) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
   const duracion = (min) => { const h = Math.floor(min / 60); const m = min % 60; return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min` }
+  const durCorta = (min) => { const h = Math.floor(min / 60); const m = min % 60; return h ? `${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}` : `${m} min` }
+  const objetivoMin = () => Math.round(Number(r && r.ajustes ? r.ajustes.objetivoSuenioHoras : 7.5) * 60)
   const corta = (f) => fechaLegible(f).split(' ').slice(0, 2).join(' ')
 
   function pintar(d) {
@@ -26,23 +29,32 @@
     for (const b of document.querySelectorAll('[data-rango]')) { const sel = b.dataset.rango === rango; b.classList.toggle('activo', sel); b.setAttribute('aria-selected', String(sel)) }
     $('#grafico').innerHTML = d.noches.length
       ? grafico(d.noches, [d.ajustes.horaDormido, d.ajustes.finVentana], d.adaptacion.etapas.length - 1)
-        + `<p class="ayuda">Cada barra va de cuando te dormiste a cuando te levantaste; el punto es «Dejo celu» (verde si fue a tiempo). La franja verde es tu ventana ideal (${esc(d.ajustes.horaDormido)} a ${esc(d.ajustes.finVentana)}). Borde claro: corregida a mano. Tocá una barra para corregirla.</p>`
+        + `<div class="sueno-leyenda" aria-label="Qué significa cada color"><span><i class="l-llego"></i>llegó al objetivo</span><span><i class="l-no"></i>no llegó</span><span><i class="l-tarde"></i>celu tarde</span><span><i class="l-ventana"></i>ventana ${esc(d.ajustes.horaDormido)}–${esc(d.ajustes.finVentana)}</span></div>`
       : '<p class="texto-2 chico">Con la primera noche registrada aparece acá el gráfico.</p>'
     pintarAdaptacion(d.adaptacion)
     pintarMejora(d.mejora)
   }
 
   function pintarAnoche(n) {
+    const tres = $('#anoche-tres')
     if (!n) {
       $('#anoche-grande').textContent = 'Anoche · sin registro'
+      $('#anoche-chip').innerHTML = ''
+      tres.hidden = true
       $('#anoche-chica').className = 'muy-chico texto-3'
       $('#anoche-chica').textContent = 'Se completa solo con «Dejo celu» · tocá para cargarlo a mano'
       return
     }
     const dormido = n.dormidoRango ? hora((n.dormidoRango[0] + n.dormidoRango[1]) / 2) : hora(n.dormido)
-    $('#anoche-grande').innerHTML = `Anoche · ${duracion(n.minutos)}${n.estimado ? '<span class="muy-chico texto-3"> aprox.</span>' : ''}`
-    $('#anoche-chica').className = 'anoche-chica texto-2'
-    $('#anoche-chica').innerHTML = `dejé el celu ${hora(n.acostado)} · dormido ${dormido} · desperté ${hora(n.levantado)} · ${n.cumplido ? '<span class="texto-verde">a horario ✓</span>' : '<span class="texto-3">tarde</span>'}${n.despertares ? ` · ${n.despertares === 3 ? '3+' : n.despertares} despertares` : ''}`
+    $('#anoche-grande').innerHTML = `Anoche · ${durCorta(n.minutos)}${n.estimado ? '<span class="muy-chico texto-3"> aprox.</span>' : ''}`
+    $('#anoche-chip').innerHTML = n.cumplido ? '<span class="sueno-chip ok">a horario ✓</span>' : '<span class="sueno-chip tarde">tarde</span>'
+    tres.hidden = false
+    tres.innerHTML = `<span><small>Dejé el celu</small><b>${hora(n.acostado)}</b></span><span><small>Me dormí</small><b>${dormido}</b></span><span><small>Desperté</small><b>${hora(n.levantado)}</b></span>`
+    const obj = objetivoMin()
+    const dif = Math.round(n.minutos - obj)
+    const contra = Math.abs(dif) < 1 ? 'Justo tu objetivo' : `${durCorta(Math.abs(dif))} ${dif > 0 ? 'más' : 'menos'} que tu objetivo`
+    $('#anoche-chica').className = 'muy-chico texto-3'
+    $('#anoche-chica').textContent = `${contra} (${durCorta(obj)})${n.despertares ? ` · ${n.despertares === 3 ? '3+' : n.despertares} despertares` : ''} · tocá para corregir`
   }
 
   /** Una barra por noche sobre un eje de 20:00 a 08:00 (como GraficoNoches de la vieja). */
@@ -62,14 +74,21 @@
     for (const h of [20, 22, 24, 26, 28, 30, 32]) s += `<g><line x1="${x(h * 60)}" y1="0" x2="${x(h * 60)}" y2="${H - 16}" class="sueno-eje"/><text x="${x(h * 60)}" y="${H - 4}" text-anchor="middle" class="sueno-hora">${String(h % 24).padStart(2, '0')}</text></g>`
     noches.forEach((n, i) => {
       const y = 3 + i * fila
-      const clase = n.reloj ? 'reloj' : n.corregido ? 'corregida' : 'estimada'
+      const clase = `${n.minutos >= objetivoMin() ? 'llego' : 'no-llego'}${n.corregido ? ' corregida' : ''}`
       const etapa = n.etapa < 0 || n.etapa === undefined ? '' : n.etapa === 0 ? 'acostumbrando' : n.etapa === ultimaEtapa ? 'estable' : 'asentando'
       s += `<g class="sueno-noche" role="button" tabindex="0" data-noche="${n.noche}" aria-label="${esc(corta(n.noche))}: ${duracion(n.minutos)}. Tocá para corregir">`
       s += `<rect x="0" y="${y - 2}" width="${W}" height="${fila}" fill="transparent"/>`
       if (etapa) s += `<rect x="${x0}" y="${y - 2}" width="${W - x0 - 4}" height="${fila}" class="sueno-etapa ${etapa}"/>`
       if (i % cada === 0) s += `<text x="0" y="${y + alto - 3}" class="sueno-hora">${esc(corta(n.noche))}</text>`
       s += `<rect x="${x(n.dormido)}" y="${y}" width="${Math.max(3, x(n.levantado) - x(n.dormido))}" height="${alto}" rx="${alto / 2.5}" class="sueno-barra ${clase}"/>`
-      s += `<circle cx="${x(n.acostado)}" cy="${y + alto / 2}" r="${Math.min(3, alto / 3)}" class="sueno-punto${n.cumplido ? ' ok' : ''}"/></g>`
+      s += `<circle cx="${x(n.acostado)}" cy="${y + alto / 2}" r="${Math.min(4, alto / 2.6)}" class="sueno-punto${n.cumplido ? ' ok' : ''}"/>`
+      if (fila >= 20) {
+        // La duración al final de la barra; si no entra a la derecha, va adentro de la barra
+        const fin = x(n.levantado)
+        const afuera = fin + 36 <= W
+        s += `<text x="${afuera ? fin + 4 : fin - 4}" y="${y + alto - 3.5}" text-anchor="${afuera ? 'start' : 'end'}" class="sueno-dur${afuera ? '' : ' adentro'}">${esc(durCorta(n.minutos))}</text>`
+      }
+      s += '</g>'
     })
     return s + '</svg>'
   }
@@ -90,6 +109,12 @@
     const d = discurso(semanaViendo, ad.etapas)
     const titulo = d.titulo.charAt(0).toLowerCase() + d.titulo.slice(1)
     $('#discurso').innerHTML = `<b>${semanaViendo === actual ? 'Hoy' : 'Más adelante'}, ${esc(titulo)}.</b> ${esc(d.texto)}`
+    const e = ad.etapas[ad.actual.indice]
+    const n = (x) => String(x).replace('.', ',')
+    const dn = e.despertaresNormales
+    $('#adapt-semana').textContent = `semana ${actual}`
+    $('#adapt-corto').innerHTML = `<b style="color: var(--texto)">${esc(e.nombre)}:</b> ${n(e.horasMin)} a ${n(e.horasMax)} h, ${dn === 0 ? 'sin despertares' : dn === 1 ? 'hasta 1 despertar' : `hasta ${dn} despertares`}.`
+    pintarAbierta()
     pintarFormAdaptacion(ad)
   }
 
@@ -112,6 +137,14 @@
     if (i === 0) return { titulo, texto: `Lo importante es acostarte a horario. ${esperado}; ${desp}. Si dormís menos, no pasa nada: el cuerpo se está acostumbrando.` }
     if (!ultima) return { titulo, texto: `El cuerpo se asienta. ${esperado}; ${desp}. Si hay varias noches cortas seguidas, fijate qué las cambia.` }
     return { titulo, texto: `Ya es tu ritmo. ${esperado}; ${desp}. Una noche mala suelta ya no es adaptación: buscá la causa.` }
+  }
+
+  function pintarAbierta() {
+    $('#adapt').classList.toggle('abierta', adaptAbierta)
+    $('#adapt-globo').hidden = !adaptAbierta
+    $('#editar-adaptacion').hidden = !adaptAbierta
+    $('#leer-mas').textContent = adaptAbierta ? 'Cerrar' : 'Leer más'
+    $('#leer-mas').setAttribute('aria-expanded', String(adaptAbierta))
   }
 
   function pintarFormAdaptacion(ad) {
@@ -169,9 +202,9 @@
       return `<span class="sueno-flecha ${bien ? 'bien' : 'mal'}" aria-label="${bien ? 'mejor' : 'peor'} que la semana anterior">${sube ? '↑' : '↓'}</span>`
     }
     $('#cifras').innerHTML = `
-      <div><b>${m.semana !== null ? duracion(m.semana) : '—'} ${flecha(m.semana, m.semanaAnterior, true)}</b><span>por noche esta semana${m.semanaAnterior !== null ? ` (antes ${duracion(m.semanaAnterior)})` : ''}</span></div>
-      <div><b>${m.regularidad !== null ? `±${m.regularidad} min` : '—'} ${flecha(m.regularidad, m.regularidadAnterior, false)}</b><span>cuánto varía la hora de dormirte (menos es mejor)</span></div>
-      <div><b>${m.racha}</b><span>${m.racha === 1 ? 'noche seguida' : 'noches seguidas'} a horario</span></div>`
+      <div><b>${m.semana !== null ? durCorta(m.semana) : '—'} ${flecha(m.semana, m.semanaAnterior, true)}</b><span>promedio semana</span></div>
+      <div><b>${m.regularidad !== null ? `±${m.regularidad} min` : '—'} ${flecha(m.regularidad, m.regularidadAnterior, false)}</b><span>regularidad</span></div>
+      <div><b>${m.racha}</b><span>${m.racha === 1 ? 'noche' : 'noches'} a horario</span></div>`
   }
 
   // ---------- Corregir una noche ----------
@@ -265,6 +298,7 @@
     const s = ev.target.dataset && ev.target.dataset.semana
     if (s && r) { semanaViendo = Number(s); pintarAdaptacion(r.adaptacion) }
   })
+  $('#leer-mas').onclick = () => { adaptAbierta = !adaptAbierta; if (!adaptAbierta) { editandoAdaptacion = false; if (r) pintarFormAdaptacion(r.adaptacion) } pintarAbierta() }
   $('#editar-adaptacion').onclick = () => { if (!r) return; editandoAdaptacion = !editandoAdaptacion; pintarFormAdaptacion(r.adaptacion) }
   $('#abrir-ajustes').onclick = () => { if (r) ajustes() }
 

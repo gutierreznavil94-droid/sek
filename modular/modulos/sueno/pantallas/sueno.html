@@ -8,17 +8,26 @@
   <!-- Igual que la v0.88.27: su estilo y el del tema Shinobi -->
   <link rel="stylesheet" href="/comun/v88.css">
   <link rel="stylesheet" href="/m/temas/shinobi/visual.css">
+  <link rel="stylesheet" href="/m/sueno/sueno.css">
 </head>
 <body>
   <main class="contenido">
     <div class="pagina-sueno">
-      <h1 class="sueno-titulo"><span class="sueno-kanji" aria-hidden="true">眠</span>Sueño</h1>
+      <!-- 0.23: la pantalla es para VER cómo dormiste («Dejo celu» está en Hoy). Ajustes en el ⚙ de arriba. -->
+      <div class="sueno-cab">
+        <h1 class="sueno-titulo"><span class="sueno-kanji" aria-hidden="true">眠</span>Sueño</h1>
+        <button type="button" class="sueno-engranaje" id="abrir-ajustes" aria-label="Ajustes del sueño">⚙</button>
+      </div>
 
-      <!-- Anoche: una tarjeta baja, dos líneas (tocar corrige las horas). -->
+      <!-- Anoche: duración + a horario/tarde, las tres horas en cuadritos y contra el objetivo (tocar corrige). -->
       <button type="button" class="tarjeta anoche-baja" id="anoche" aria-label="Anoche. Tocá para corregir las horas">
-        <span class="anoche-grande" id="anoche-grande">Anoche · sin registro</span>
+        <span class="anoche-fila"><span class="anoche-grande" id="anoche-grande">Anoche · sin registro</span><span id="anoche-chip"></span></span>
+        <span class="anoche-tres" id="anoche-tres" hidden></span>
         <span class="muy-chico texto-3" id="anoche-chica">Se completa solo con «Dejo celu» · tocá para cargarlo a mano</span>
       </button>
+
+      <!-- Cómo vas mejorando: tres cuadritos -->
+      <div class="sueno-cifras" id="cifras" aria-label="Cómo vas mejorando"></div>
 
       <section class="tarjeta">
         <div class="tarjeta-cab">
@@ -32,22 +41,25 @@
         <div id="grafico"><p class="texto-2 chico">Cargando…</p></div>
       </section>
 
-      <section class="tarjeta">
-        <div class="tarjeta-cab"><h2>Tu adaptación</h2><button type="button" class="boton chico" id="editar-adaptacion">Editar</button></div>
+      <!-- Tu adaptación: cerrada = samurái en un cuadrito + una línea; «Leer más» abre el consejo, la escena grande y Editar. -->
+      <section class="tarjeta sueno-adapt" id="adapt">
+        <div class="tarjeta-cab"><h2>Tu adaptación</h2><span class="muy-chico texto-3" id="adapt-semana"></span></div>
         <div class="sh-dice">
-          <div id="escena"></div>
-          <div class="sh-barra" id="etapas-barra" role="group" aria-label="Dónde estás en la adaptación"></div>
-          <div class="tema-globo sh-globo" role="status"><span class="tema-globo-kanji" aria-hidden="true">眠</span><p class="sh-texto" id="discurso"></p></div>
+          <div class="sueno-adapt-fila">
+            <div id="escena" class="sueno-adapt-escena"></div>
+            <div class="sueno-adapt-texto">
+              <p class="chico texto-2" id="adapt-corto"></p>
+              <div class="sh-barra" id="etapas-barra" role="group" aria-label="Dónde estás en la adaptación"></div>
+            </div>
+          </div>
+          <div class="tema-globo sh-globo" role="status" id="adapt-globo" hidden><span class="tema-globo-kanji" aria-hidden="true">眠</span><p class="sh-texto" id="discurso"></p></div>
+        </div>
+        <div class="fila sueno-adapt-botones">
+          <button type="button" class="enlace chico" id="leer-mas" aria-expanded="false">Leer más</button>
+          <button type="button" class="boton chico" id="editar-adaptacion" hidden>Editar</button>
         </div>
         <div class="col sueno-adaptacion-form" id="form-adaptacion" style="gap: 10px;" hidden></div>
       </section>
-
-      <section class="tarjeta">
-        <div class="tarjeta-cab"><h2>Cómo vas mejorando</h2></div>
-        <div class="sueno-cifras" id="cifras"></div>
-      </section>
-
-      <button type="button" class="boton chico suave ajustes-sueno-boton" id="abrir-ajustes">⚙ Ajustes del sueño</button>
     </div>
   </main>
   <script src="/comun/marco.js"></script>

@@ -1,0 +1,54 @@
+/* Pantalla Sueño (0.23): diseño propio del módulo. Usa los colores generales de comun/pantalla/v88.css. */
+
+/* Título con el ⚙ de ajustes a la derecha */
+.sueno-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sueno-engranaje { appearance: none; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--borde); background: var(--fondo-2); color: var(--texto-2); font-size: 1.1rem; display: grid; place-items: center; cursor: pointer; }
+.sueno-engranaje:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* Anoche */
+.anoche-baja { gap: 8px; }
+.anoche-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.anoche-baja .anoche-grande { font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+.sueno-chip { flex: none; font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+.sueno-chip.ok { background: rgba(var(--verde-rgb), 0.15); color: var(--verde); }
+.sueno-chip.tarde { background: rgba(217, 164, 65, 0.15); color: #d9a441; }
+.anoche-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.anoche-tres > span { display: flex; flex-direction: column; gap: 1px; background: var(--fondo-3); border-radius: 10px; padding: 7px 9px; min-width: 0; }
+.anoche-tres small { font-size: 0.7rem; color: var(--texto-3); }
+.anoche-tres b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+
+/* Cómo vas mejorando: tres cuadritos */
+.pagina-sueno .sueno-cifras { gap: 6px; }
+.pagina-sueno .sueno-cifras > div { border: 1px solid var(--borde); border-radius: 10px; padding: 8px 6px; text-align: center; align-items: center; background: var(--fondo-2); }
+.pagina-sueno .sueno-cifras b { font-size: 1rem; white-space: nowrap; }
+
+/* Gráfico */
+.sueno-grafico .sueno-barra.llego { fill: rgba(var(--verde-rgb), 0.75); }
+.sueno-grafico .sueno-barra.no-llego { fill: rgba(var(--papel-rgb), 0.3); }
+.sueno-grafico .sueno-barra.corregida { stroke: var(--papel); stroke-width: 1.2; }
+.sueno-grafico .sueno-punto { fill: #d9a441; }
+.sueno-grafico .sueno-punto.ok { fill: var(--verde); }
+.sueno-grafico .sueno-dur { font-size: 9.5px; font-weight: 600; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
+.sueno-grafico .sueno-dur.adentro { fill: var(--fondo); }
+.sueno-leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 0.7rem; color: var(--texto-3); }
+.sueno-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.sueno-leyenda .l-llego { background: rgba(var(--verde-rgb), 0.75); }
+.sueno-leyenda .l-no { background: rgba(var(--papel-rgb), 0.3); }
+.sueno-leyenda .l-tarde { background: #d9a441; border-radius: 50%; }
+.sueno-leyenda .l-ventana { background: rgba(var(--verde-rgb), 0.25); }
+
+/* Tu adaptación: cerrada chica, abierta como antes */
+.sueno-adapt-fila { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: center; }
+.sueno-adapt-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sueno-adapt-texto p { margin: 0; }
+.sueno-adapt-escena { min-width: 0; }
+.sueno-adapt-escena .tema-ventanilla { padding: 4px; }
+.sueno-adapt-escena .tema-sello { display: none; }
+.sueno-adapt.abierta .sueno-adapt-fila { grid-template-columns: 1fr; }
+.sueno-adapt.abierta .sueno-adapt-escena .tema-ventanilla { padding: 8px; }
+.sueno-adapt.abierta .sueno-adapt-escena .tema-sello { display: block; }
+.sueno-adapt.abierta #adapt-corto { display: none; }
+.sueno-adapt-botones { justify-content: space-between; align-items: center; }
+
+/* Lugar abajo para que el compañero de la esquina no tape la última tarjeta */
+.pagina-sueno { padding-bottom: 72px; }
