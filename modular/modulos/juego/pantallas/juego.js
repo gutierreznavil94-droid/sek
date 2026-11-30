@@ -1,7 +1,8 @@
-// Pantalla Juego, igual que la v0.88.27 (Juego.tsx de la app vieja) pero en HTML+JS.
-// Temporizador con el ensō que se cierra con los minutos de hoy contra el límite; la escena del shōji (escena.js);
-// Hoy y la semana; los últimos 7 días; el historial por día con corregir y borrar.
-// Pide a: /api/juego (resumen), /api/juego/historial, empezar/pausar/seguir/terminar, manual, PUT y DELETE de sesiones.
+// Pantalla Juego (0.24, como la armó Navil): arriba una fila chica con el ensō (minutos de hoy contra el límite),
+// «Te quedan…» y los botones; abajo la escena del shōji grande (escena.js) y «Me olvidé de marcar».
+// Después una sola tarjeta para la semana (línea de resumen + barras de los últimos 7 días con su límite)
+// y el historial cerrado, que se abre tocando. Los límites se cambian en el ⚙ (los mismos de Más → Ajustes).
+// Pide a: /api/juego (resumen), /api/juego/historial, empezar/pausar/seguir/terminar, manual, limites, PUT y DELETE de sesiones.
 (function () {
   'use strict'
   const { api, $, seguro } = SEK
@@ -16,6 +17,7 @@
   let cuantos = 7
   let buscada = null
   let sinJuego = null
+  let historialAbierto = false
 
   const sumarDias = (f, n) => { const x = new Date(`${f}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) }
   const dosCifras = (n) => String(n).padStart(2, '0')
@@ -44,6 +46,12 @@
     const m = Math.max(0, Math.round(min))
     const h = Math.floor(m / 60)
     return h === 0 ? `${m % 60} min` : `${h} h ${dosCifras(m % 60)} min`
+  }
+  /** «25 min», «1 h», «1 h 40»: corto, para que «Te quedan…» entre en una línea. */
+  function corto(min) {
+    const m = Math.max(0, Math.round(min))
+    const h = Math.floor(m / 60)
+    return h === 0 ? `${m} min` : m % 60 === 0 ? `${h} h` : `${h} h ${dosCifras(m % 60)}`
   }
   function tiempo(ms) {
     const s = Math.floor(ms / 1000)
@@ -93,19 +101,21 @@
     const e = estado(m)
     const activa = r.activa
     enso(m / Math.max(1, r.limiteHoy), e)
-    $('#segundos').textContent = activa ? tiempo(r.minutosSesion * 60000 + extraMin() * 60000) : '00:00'
-    $('#segundos').className = `juego-segundos ${claseDe(e)}`
+    const grande = $('#centro-grande')
+    grande.textContent = activa ? tiempo(r.minutosSesion * 60000 + extraMin() * 60000) : String(m)
+    grande.className = `${activa ? 'reloj' : ''} ${claseDe(e)}`
+    $('#centro-chico').textContent = activa ? `${m} / ${r.limiteHoy}` : `/ ${r.limiteHoy}`
     $('#estado-sesion').textContent = activa ? (r.pausada ? 'En pausa' : `Jugando desde las ${hora(activa.inicio)}`) : 'Sin sesión activa'
-    $('#hoy-texto').textContent = `${m} / ${r.limiteHoy} min`
-    $('#hoy-texto').className = `mono ${claseDe(e)}`
-    $('#hoy-barra').className = `barra ${e === 'superado' ? 'bajo' : e === 'cerca' ? 'medio' : 'ok'}`
-    $('#hoy-barra').firstElementChild.style.width = `${Math.min(100, (100 * m) / Math.max(1, r.limiteHoy))}%`
-    const aviso = $('#hoy-aviso')
-    aviso.hidden = e === 'ok'
-    aviso.className = `chico ${claseDe(e)}`
-    aviso.textContent = e === 'superado' ? `Superaste el límite de hoy por ${m - r.limiteHoy} min.` : e === 'cerca' ? `Te quedan ${r.limiteHoy - m} min.` : ''
-    $('#semana-texto').textContent = duracionLegible(r.minutosSemana + extraMin())
-    $('#semana-limite').textContent = `(límite ${duracionLegible(r.limiteSemana)})`
+    const queda = $('#queda')
+    queda.textContent = e === 'superado' ? (m > r.limiteHoy ? `Te pasaste ${corto(m - r.limiteHoy)}` : 'Llegaste al límite') : `Te quedan ${corto(r.limiteHoy - m)}`
+    queda.className = `jg-queda ${e}`
+    pintarResumenSemana()
+  }
+
+  function pintarResumenSemana() {
+    const extra = minutosHoy() - r.minutosHoy
+    const respetados = r.ultimos7.filter((d) => d.minutos + (d.fecha === r.hoy ? extra : 0) <= d.limite).length
+    $('#resumen-semana').innerHTML = `<b>${esc(duracionLegible(r.minutosSemana + extra))}</b> de ${esc(duracionLegible(r.limiteSemana))} · <b class="${respetados >= 5 ? 'jg-bien' : ''}">${respetados} de 7</b> días en el límite`
   }
 
   // ---------- Lo que cambia al recibir datos ----------
@@ -114,9 +124,9 @@
     llego = Date.now()
     const activa = !!r.activa
     $('#iniciar').hidden = activa
-    $('#botones-activa').hidden = !activa
     $('#reanudar').hidden = !r.pausada
-    $('#pausar').hidden = !!r.pausada
+    $('#pausar').hidden = !activa || !!r.pausada
+    $('#finalizar').hidden = !activa
     // Con el temporizador corriendo, la lluvia del fondo va más lenta y tenue (concentración).
     document.documentElement.classList.toggle('juego-corriendo', activa && !r.pausada)
     if (escena) escena.poner({ activa, pausada: !!r.pausada })
@@ -124,14 +134,18 @@
     tic()
   }
 
+  // Cada barra con sus minutos arriba y una rayita en el límite de ese día: verde si respetaste, roja si te pasaste, hoy rayada.
   function pintarSieteDias() {
     const extra = minutosHoy() - r.minutosHoy
-    $('#barras').innerHTML = r.ultimos7.map((d) => {
-      const m = d.minutos + (d.fecha === r.hoy ? extra : 0)
-      const alto = Math.min(100, (100 * m) / Math.max(1, d.limite * 1.5))
-      return `<div class="${m === 0 ? 'sin' : m > d.limite ? 'bajo' : 'ok'}" title="${esc(fechaLegible(d.fecha))}: ${m} de ${d.limite} min" style="height: ${Math.max(3, alto)}%;"></div>`
+    const dias = r.ultimos7.map((d) => ({ ...d, m: d.minutos + (d.fecha === r.hoy ? extra : 0) }))
+    const tope = Math.max(1, ...dias.map((d) => Math.max(d.m, d.limite))) * 1.12
+    $('#barras').innerHTML = dias.map((d) => {
+      const clase = d.m > d.limite ? 'pasado' : d.fecha === r.hoy ? 'hoy' : d.m === 0 ? 'sin' : 'ok'
+      return `<div class="jg-barra" title="${esc(fechaLegible(d.fecha))}: ${d.m} de ${d.limite} min">
+        <div class="jg-columna"><span class="jg-min" style="bottom: ${(100 * d.m) / tope}%;">${d.m}</span><div class="jg-b ${clase}" style="height: ${Math.max(2, (100 * d.m) / tope)}%;"></div><div class="jg-lim" style="bottom: ${(100 * d.limite) / tope}%;"></div></div>
+      </div>`
     }).join('')
-    $('#barras-etq').innerHTML = r.ultimos7.map((d) => `<div>${esc(fechaLegible(d.fecha).split(' ')[0])}</div>`).join('')
+    $('#barras-etq').innerHTML = dias.map((d) => `<div>${esc(fechaLegible(d.fecha).split(' ')[0])}</div>`).join('')
   }
 
   // ---------- Historial agrupado por día: una barra desplegable por día (solo una abierta) y un buscador arriba ----------
@@ -206,9 +220,9 @@
   // ---------- Hojas: corregir / añadir a mano, borrar y la explicación ----------
   function editar(sesion) {
     const hoy = r ? r.hoy : fechaDe(Date.now())
-    const h = hoja(sesion ? 'Corregir sesión' : 'Añadir sesión a mano', `
-      <div class="campo"><label>Inicio</label><input type="datetime-local" name="inicio" value="${sesion ? aLocal(sesion.inicio) : `${hoy}T20:00`}"></div>
-      <div class="campo"><label>Fin</label><input type="datetime-local" name="fin" value="${sesion && sesion.fin ? aLocal(sesion.fin) : `${hoy}T21:00`}"></div>
+    const h = hoja(sesion ? 'Corregir sesión' : 'Me olvidé de marcar', `
+      <div class="campo"><label>${sesion ? 'Inicio' : 'Desde'}</label><input type="datetime-local" name="inicio" value="${sesion ? aLocal(sesion.inicio) : `${hoy}T20:00`}"></div>
+      <div class="campo"><label>${sesion ? 'Fin' : 'Hasta'}</label><input type="datetime-local" name="fin" value="${sesion && sesion.fin ? aLocal(sesion.fin) : `${hoy}T21:00`}"></div>
       <div class="campo"><label>Motivo</label><input name="motivo" placeholder="Ej.: me olvidé de iniciar el temporizador"></div>
       <p class="error" hidden></p>
       <button class="boton primario ancho" data-guardar>Guardar</button>`)
@@ -251,7 +265,40 @@
     if (!r) return
     hoja('Cómo funciona', `
       <p>Iniciás, pausás y finalizás. La sesión activa queda guardada en el teléfono, así que cerrar la app no la pierde.</p>
-      <p class="texto-2 chico">Registrar el juego no da XP. Respetar el límite del día (${r.limiteHoy} min hoy: ${r.limiteSemanaDia} de lunes a viernes, ${r.limiteFinde} sábados, domingos y feriados) sí, y se resuelve al cerrar el día. Los avisos del límite se eligen en Más → Alarmas (Notificación, Alarma o Nada).</p>`)
+      <p class="texto-2 chico">Registrar el juego no da XP. Respetar el límite del día (${r.limiteHoy} min hoy: ${r.limiteSemanaDia} de lunes a viernes, ${r.limiteFinde} sábados, domingos y feriados) sí, y se resuelve al cerrar el día. Los límites y a qué % te avisa se cambian en el ⚙ de arriba (son los mismos de Más → Ajustes). Si jugaste sin marcar, sumalo con «Me olvidé de marcar».</p>`)
+  }
+
+  // ---------- ⚙ Ajustes del juego: los límites (los mismos de Más → Ajustes) ----------
+  function ajustes() {
+    const h = hoja('Ajustes del juego', `
+      <div class="campo"><label for="aj-semana">Lunes a viernes (min)</label><input id="aj-semana" type="number" inputmode="numeric" min="0" max="1440" value="${r.limiteSemanaDia}"></div>
+      <div class="campo"><label for="aj-finde">Sábado, domingo y feriados (min)</label><input id="aj-finde" type="number" inputmode="numeric" min="0" max="1440" value="${r.limiteFinde}"></div>
+      <div class="campo"><label for="aj-aviso">Avisarme al (%)</label><input id="aj-aviso" type="number" inputmode="numeric" min="10" max="100" value="${r.avisoPorcentaje}"></div>
+      <p class="texto-3 chico" id="aj-ayuda"></p>
+      <p class="error" hidden></p>
+      <button class="boton primario ancho" data-guardar>Guardar</button>`)
+    const n = (id) => Number(h.el.querySelector(id).value)
+    const ayuda = () => {
+      const lim = n('#aj-semana')
+      const pct = n('#aj-aviso')
+      h.el.querySelector('#aj-ayuda').textContent = lim > 0 && pct >= 10 && pct <= 100 ? `Con ${lim} min, te avisa a los ${Math.round((lim * pct) / 100)}.` : ''
+    }
+    h.el.querySelectorAll('input').forEach((i) => { i.oninput = ayuda })
+    ayuda()
+    const error = h.el.querySelector('.error')
+    h.el.querySelector('[data-guardar]').onclick = async () => {
+      try {
+        const cambios = { limiteJuegoSemana: n('#aj-semana'), limiteJuegoFinde: n('#aj-finde'), avisoJuegoPorcentaje: n('#aj-aviso') }
+        if (![cambios.limiteJuegoSemana, cambios.limiteJuegoFinde].every((x) => Number.isInteger(x) && x >= 0 && x <= 1440)) throw new Error('Los límites van de 0 a 1440 minutos, sin decimales.')
+        if (!(Number.isInteger(cambios.avisoJuegoPorcentaje) && cambios.avisoJuegoPorcentaje >= 10 && cambios.avisoJuegoPorcentaje <= 100)) throw new Error('El aviso va de 10 a 100 %.')
+        pintar(await api('/api/juego/limites', cambios, 'PUT'))
+        avisar('Guardado', { tipo: 'ok' })
+        h.cerrar()
+      } catch (e) {
+        error.textContent = e.message
+        error.hidden = false
+      }
+    }
   }
 
   // ---------- Botones del temporizador ----------
@@ -261,6 +308,13 @@
   $('#reanudar').onclick = accion('/api/juego/seguir')
   $('#finalizar').onclick = accion('/api/juego/terminar', () => avisar('Sesión guardada'))
   $('#anadir').onclick = () => editar(null)
+  $('#abrir-historial').onclick = () => {
+    historialAbierto = !historialAbierto
+    $('#abrir-historial').setAttribute('aria-expanded', String(historialAbierto))
+    $('#abrir-historial').classList.toggle('abierto', historialAbierto)
+    $('#historial').hidden = !historialAbierto
+  }
+  $('#abrir-ajustes').onclick = () => { if (r) ajustes() }
 
   async function cargarHistorial() {
     historial = (await api('/api/juego/historial?cantidad=3000')).sesiones || []

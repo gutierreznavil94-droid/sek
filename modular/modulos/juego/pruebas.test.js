@@ -146,3 +146,31 @@ test('apps que te atrapan: se guardan limpias y empiezan apagadas', async () => 
   assert.deepEqual(v, { activo: true, repetir: 15, apps: [{ paquete: 'com.zhiliaoapp.musically', nombre: 'TikTok', minutos: 32 }] })
   assert.deepEqual(await juego.vigia(id), v)
 })
+
+test('el ⚙ de Juego guarda los límites en los mismos ajustes de Más y rechaza valores fuera de rango', async () => {
+  const id = await personaDePrueba()
+  const { obtenerAjustes } = require('../../comun/ajustes')
+  await juego.guardarLimites(id, { limiteJuegoSemana: 45, limiteJuegoFinde: 90, avisoJuegoPorcentaje: 70 })
+  const a = await obtenerAjustes(id)
+  assert.equal(a.limiteJuegoSemana, 45)
+  assert.equal(a.limiteJuegoFinde, 90)
+  assert.equal(a.avisoJuegoPorcentaje, 70)
+  const r = await juego.resumen(id)
+  assert.equal(r.limiteSemanaDia, 45)
+  assert.equal(r.avisoPorcentaje, 70)
+  await assert.rejects(juego.guardarLimites(id, { limiteJuegoSemana: -1, limiteJuegoFinde: 90, avisoJuegoPorcentaje: 70 }))
+  await assert.rejects(juego.guardarLimites(id, { limiteJuegoSemana: 60, limiteJuegoFinde: 90, avisoJuegoPorcentaje: 5 }))
+  assert.equal((await obtenerAjustes(id)).limiteJuegoSemana, 45) // lo que estaba mal no tocó nada
+})
+
+test('web: PUT /api/juego/limites devuelve el resumen con los límites nuevos', async () => {
+  const app = crearApp({ logger: false })
+  const r = await app.inject({ method: 'POST', url: '/api/sesion/crear-cuenta', payload: { nombre: 'Lim', email: 'limites@prueba.com', clave: 'clave-segura' } })
+  const cookie = r.headers['set-cookie'].split(';')[0]
+  const ok = await app.inject({ method: 'PUT', url: '/api/juego/limites', headers: { cookie }, payload: { limiteJuegoSemana: 30, limiteJuegoFinde: 100, avisoJuegoPorcentaje: 80 } })
+  assert.equal(ok.statusCode, 200)
+  assert.equal(ok.json().limiteFinde, 100)
+  const mal = await app.inject({ method: 'PUT', url: '/api/juego/limites', headers: { cookie }, payload: { limiteJuegoSemana: 30 } })
+  assert.equal(mal.statusCode, 400)
+  await app.close()
+})

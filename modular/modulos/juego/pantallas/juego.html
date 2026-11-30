@@ -12,51 +12,54 @@
 </head>
 <body>
   <main class="contenido">
-    <h1 class="juego-titulo"><span class="juego-kanji" aria-hidden="true">遊</span>Juego</h1>
-    <section class="tarjeta compacta">
-      <div class="fila entre">
-        <span class="seccion-titulo">Temporizador de juego</span>
-        <button class="boton chico suave icono" id="explicar" aria-label="Explicar Cómo funciona" style="min-width: 32px; min-height: 32px; padding: 4px; color: var(--texto-3);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
+    <div class="jg-cab">
+      <h1 class="juego-titulo"><span class="juego-kanji" aria-hidden="true">遊</span>Juego</h1>
+      <div class="jg-iconos">
+        <button type="button" class="jg-icono" id="explicar" aria-label="Cómo funciona"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
+        <button type="button" class="jg-icono" id="abrir-ajustes" aria-label="Ajustes del juego">⚙</button>
       </div>
-      <div class="juego-temporizador">
+    </div>
+
+    <!-- 1 · Temporizador y Hoy juntos, en una fila chica. 2 · La escena del shōji grande. 5 · Me olvidé de marcar. -->
+    <section class="tarjeta compacta jg-temporizador">
+      <div class="jg-fila" aria-live="polite">
         <div class="enso ok" id="enso">
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="enso-fantasma"></circle><path class="enso-trazo"></path><path class="enso-seco"></path></svg>
-          <div class="enso-centro"><div class="juego-segundos" id="segundos">00:00</div></div>
+          <div class="enso-centro"><div class="jg-centro" id="centro"><b id="centro-grande">0</b><small id="centro-chico">/ 60</small></div></div>
         </div>
-        <div class="juego-lado" aria-live="polite">
-          <div class="texto-3 muy-chico" id="estado-sesion">Sin sesión activa</div>
+        <div class="jg-texto">
+          <span class="jg-queda" id="queda">Te quedan 60 min</span>
+          <span class="texto-3 muy-chico" id="estado-sesion">Sin sesión activa</span>
+        </div>
+        <div class="jg-botones">
           <button class="boton primario pincel" id="iniciar">▶ Iniciar</button>
-          <div class="fila" id="botones-activa" style="gap: 6px; flex-wrap: wrap;" hidden>
-            <button class="boton pincel" id="reanudar" hidden>▶ Reanudar</button>
-            <button class="boton pincel" id="pausar">❚❚ Pausar</button>
-            <button class="boton peligro pincel" id="finalizar">■ Finalizar</button>
-          </div>
+          <button class="boton pincel" id="reanudar" hidden>▶ Seguir</button>
+          <button class="boton pincel" id="pausar" hidden>❚❚ Pausar</button>
+          <button class="boton peligro pincel" id="finalizar" hidden>■ Finalizar</button>
         </div>
       </div>
       <!-- La casa, enmarcada como un shōji: pelean hasta que empezás a jugar; jugando, concentrados; en pausa, té. -->
       <div class="juego-shoji" id="escena"></div>
+      <button type="button" class="jg-olvido" id="anadir">＋ Me olvidé de marcar</button>
     </section>
 
+    <!-- 3 · Una sola tarjeta para la semana -->
     <section class="tarjeta compacta">
-      <div class="fila entre"><span class="texto-2">Hoy</span><b class="mono" id="hoy-texto">0 / 0 min</b></div>
-      <div class="barra ok" id="hoy-barra"><div style="width: 0%;"></div></div>
-      <span class="chico" id="hoy-aviso" hidden></span>
-      <div class="fila entre chico">
-        <span class="texto-2">Esta semana</span>
-        <span class="mono"><span id="semana-texto">0 min</span> <span class="texto-3" id="semana-limite"></span></span>
+      <div class="jg-semana-cab">
+        <span class="seccion-titulo">Esta semana</span>
+        <span class="jg-resumen" id="resumen-semana"></span>
       </div>
+      <div class="jg-barras" id="barras"></div>
+      <div class="jg-dias" id="barras-etq"></div>
+      <div class="jg-leyenda"><span><i class="l-ok"></i>respetaste</span><span><i class="l-pasado"></i>te pasaste</span><span><i class="l-limite"></i>tu límite</span></div>
     </section>
 
-
-    <section class="tarjeta">
-      <div class="tarjeta-cab"><h2>Últimos 7 días</h2></div>
-      <div class="barras" id="barras"></div>
-      <div class="barras-etq" id="barras-etq"></div>
-    </section>
-
-    <section class="tarjeta">
-      <div class="tarjeta-cab"><h2>Historial</h2><button class="boton chico" id="anadir">+ Añadir a mano</button></div>
-      <div id="historial"><p class="vacio">Cargando…</p></div>
+    <!-- 4 · Historial cerrado: se abre tocando -->
+    <section class="tarjeta compacta jg-historial">
+      <button type="button" class="jg-historial-barra" id="abrir-historial" aria-expanded="false">
+        <span><b>Historial</b> <span class="texto-3 chico">· últimos 7 días</span></span><span class="jg-flecha" aria-hidden="true">▸</span>
+      </button>
+      <div id="historial" hidden></div>
     </section>
   </main>
   <script src="/comun/marco.js"></script>

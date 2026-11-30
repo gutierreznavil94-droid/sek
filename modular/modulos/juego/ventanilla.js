@@ -207,4 +207,24 @@ async function guardarVigia(usuarioId, { activo, repetir, apps }, tx = null) {
   return (await guardarAjustes(usuarioId, { vigia: limpio }, tx)).vigia
 }
 
-module.exports = { vigia, guardarVigia, conectar, exportar, sesionActiva, empezar, pausar, seguir, terminar, agregarManual, corregir, borrar, minutosDelDia, limiteRespetado, resumen, historial, importar }
+/**
+ * Los límites de juego desde el ⚙ de la pantalla Juego: lunes a viernes, sábado-domingo-feriados (0 a 1440 min)
+ * y a qué % avisa (10 a 100). Son los mismos ajustes de Más → Ajustes (comun/ajustes.js). Si uno está mal, no guarda nada.
+ */
+async function guardarLimites(usuarioId, { limiteJuegoSemana, limiteJuegoFinde, avisoJuegoPorcentaje }, tx = null) {
+  const entero = (v, min, max, nombre) => {
+    const n = Number(v)
+    if (!Number.isInteger(n) || n < min || n > max) throw datoInvalido(`${nombre}: tiene que ser un número entero de ${min} a ${max}.`)
+    return n
+  }
+  const cambios = {
+    limiteJuegoSemana: entero(limiteJuegoSemana, 0, 1440, 'Lunes a viernes'),
+    limiteJuegoFinde: entero(limiteJuegoFinde, 0, 1440, 'Sábado, domingo y feriados'),
+    avisoJuegoPorcentaje: entero(avisoJuegoPorcentaje, 10, 100, 'Avisarme al'),
+  }
+  await guardarAjustes(usuarioId, cambios, tx)
+  await anotar(usuarioId, 'juego', 'limites', cambios, tx)
+  return cambios
+}
+
+module.exports = { guardarLimites, vigia, guardarVigia, conectar, exportar, sesionActiva, empezar, pausar, seguir, terminar, agregarManual, corregir, borrar, minutosDelDia, limiteRespetado, resumen, historial, importar }

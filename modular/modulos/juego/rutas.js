@@ -19,6 +19,14 @@ module.exports = async function rutasJuego(app) {
     } } },
   }, async (pedido) => ({ vigia: await v.guardarVigia(pedido.usuario.id, pedido.body) }))
   app.get('/api/juego', conUsuario, async (pedido) => v.resumen(pedido.usuario.id))
+  // El ⚙ de la pantalla: los límites de juego (los mismos de Más → Ajustes).
+  app.put('/api/juego/limites', {
+    ...conUsuario,
+    schema: { body: { type: 'object', required: ['limiteJuegoSemana', 'limiteJuegoFinde', 'avisoJuegoPorcentaje'], properties: { limiteJuegoSemana: { type: 'number' }, limiteJuegoFinde: { type: 'number' }, avisoJuegoPorcentaje: { type: 'number' } } } },
+  }, async (pedido) => {
+    await v.guardarLimites(pedido.usuario.id, pedido.body)
+    return v.resumen(pedido.usuario.id)
+  })
   app.get('/api/juego/historial', {
     ...conUsuario, schema: { querystring: { type: 'object', properties: { cantidad: { type: 'integer', minimum: 1, maximum: 3000 } } } },
   }, async (pedido) => ({ sesiones: await v.historial(pedido.usuario.id, pedido.query.cantidad || 30) }))
