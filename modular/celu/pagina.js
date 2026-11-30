@@ -22,6 +22,9 @@
     Object.defineProperty(window, 'SEK_IR_WEB', { configurable: true, set: function (v) { madre.SEK_IR(String(v)) } })
   }
 
+  // Alto de la barra del celu (hora, batería): la madre lo mide y la pantalla deja ese espacio arriba (--arriba).
+  try { if (madre.SEK_ARRIBA) document.documentElement.style.setProperty('--arriba', madre.SEK_ARRIBA() + 'px') } catch (e) {}
+
   var q = new URLSearchParams(location.search)
   var ruta = q.get('__ruta')
   if (ruta) history.replaceState(history.state, '', ruta)

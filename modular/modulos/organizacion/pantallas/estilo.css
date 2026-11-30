@@ -253,7 +253,7 @@
 @keyframes fr-sale { to { transform: translateX(40%); opacity: 0; } }
 
 /* Aviso arriba */
-.fr-toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -20px); background: var(--fr-papel); color: var(--fr-tinta); padding: 10px 8px 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 650; display: flex; gap: 10px; align-items: center; opacity: 0; pointer-events: none; transition: .25s; z-index: 130; max-width: calc(100% - 32px); width: max-content; }
+.fr-toast { position: fixed; left: 50%; top: calc(12px + var(--arriba, env(safe-area-inset-top, 0px))); transform: translate(-50%, -20px); background: var(--fr-papel); color: var(--fr-tinta); padding: 10px 8px 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 650; display: flex; gap: 10px; align-items: center; opacity: 0; pointer-events: none; transition: .25s; z-index: 130; max-width: calc(100% - 32px); width: max-content; }
 .fr-toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .fr-toast-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .fr-toast button { white-space: nowrap; flex: none; min-height: 36px; padding: 0 12px !important; border-radius: 999px; background: var(--fr-tinta) !important; color: var(--fr-papel) !important; font-size: 13px; }

@@ -302,6 +302,7 @@
   $('#editar-adaptacion').onclick = () => { if (!r) return; editandoAdaptacion = !editandoAdaptacion; pintarFormAdaptacion(r.adaptacion) }
   $('#abrir-ajustes').onclick = () => { if (r) ajustes() }
 
-  seguro(cargar)()
+  // Desde Hoy (mantener apretado «Dormir a horario») llega con ?ajustes=1: abre el ⚙ apenas carga.
+  seguro(async () => { await cargar(); if (new URLSearchParams(location.search).get('ajustes') && r) ajustes() })()
   document.addEventListener('visibilitychange', () => { if (!document.hidden) seguro(cargar)() })
 })()

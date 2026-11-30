@@ -49,6 +49,24 @@
   }
   window.SEK_IR = function (camino, reemplazar) { ir(camino, reemplazar).catch(mostrarError) }
 
+  // Espacio para la hora y la batería del celu: adentro del iframe env(safe-area-inset-top) da 0,
+  // así que la madre lo mide acá (env() o la variable que pone Capacitor) y se lo pasa a cada pantalla como --arriba.
+  var sonda = document.createElement('div')
+  sonda.style.cssText = 'position:fixed;top:0;left:0;width:0;visibility:hidden;padding-top:max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px))'
+  document.body.appendChild(sonda)
+  function arriba() {
+    var px = parseFloat(getComputedStyle(sonda).paddingTop) || 0
+    // En el celu, si el WebView no avisa el alto de la barra, se usa el de una barra común de Android.
+    if (!px && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) px = 28
+    return px
+  }
+  function pasarArriba() {
+    try { marco.contentDocument.documentElement.style.setProperty('--arriba', arriba() + 'px') } catch (e) {}
+  }
+  window.SEK_ARRIBA = arriba
+  marco.addEventListener('load', pasarArriba)
+  window.addEventListener('resize', pasarArriba)
+
   var fallo = false
   function mostrarError(e) { fallo = true; estado.textContent = 'Algo falló: ' + (e && e.message || e) }
   // En qué paso va el arranque (si algo se traba, se ve dónde) y cualquier error suelto.

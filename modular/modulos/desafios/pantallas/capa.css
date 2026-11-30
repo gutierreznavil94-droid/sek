@@ -59,7 +59,7 @@
 .dz-tn-aro { width: 96px; height: 96px; border-radius: 50%; border: 3px solid var(--papel); box-shadow: 0 0 18px var(--acento), inset 0 0 12px var(--acento); animation: fd-late 1.4s ease-in-out infinite; }
 .dz-tn-tocalo { font-family: var(--pincel); font-size: 1.2rem; text-shadow: 0 0 8px #000; }
 .dz-tn-soltar { position: absolute; z-index: 5; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: none; border: 0; padding: 8px 12px; min-height: 0; font-size: .8rem; color: rgba(243, 239, 230, .6); text-decoration: underline; text-underline-offset: 3px; animation: dz-entra .8s ease-out .6s both; }
-.dz-tn-salir { position: absolute; z-index: 5; top: calc(12px + env(safe-area-inset-top)); right: 12px; background: rgba(0, 0, 0, .35); border: 0; min-height: 36px; padding: 6px 12px; font-size: .8rem; color: rgba(243, 239, 230, .7); }
+.dz-tn-salir { position: absolute; z-index: 5; top: calc(12px + var(--arriba, env(safe-area-inset-top, 0px))); right: 12px; background: rgba(0, 0, 0, .35); border: 0; min-height: 36px; padding: 6px 12px; font-size: .8rem; color: rgba(243, 239, 230, .7); }
 .dz-tn-corte { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 .dz-tn-corte.negro { background: #000; animation: dz-negro .9s ease both; }
 .dz-tn-corte.tinta::before { content: ''; position: absolute; left: 50%; top: 50%; width: 60vmax; height: 60vmax; margin: -30vmax 0 0 -30vmax; border-radius: 47% 53% 44% 56% / 52% 45% 55% 48%; background: radial-gradient(circle, #050505 0 58%, rgba(5, 5, 5, 0) 72%); animation: dz-tinta .75s cubic-bezier(.5, 0, .5, 1) both; }

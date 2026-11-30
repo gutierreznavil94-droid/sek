@@ -127,9 +127,9 @@
     for (const b of $('#pilares').querySelectorAll('.pilar-bloque')) {
       const p = d.pilares[Number(b.dataset.i)]
       b.onclick = (e) => { if (b.dataset.largo) { delete b.dataset.largo; return } if (e.target.closest('.mas')) return detallePilar(p); tocarPilar(p, b) }
-      if (p.accion.tipo === 'entrenamiento') rutinasAlMantener(b)
+      if (p.accion.tipo === 'entrenamiento') alMantener(b, '/entreno')
+      if (p.accion.tipo === 'acostarse') alMantener(b, '/sueno?ajustes=1')
     }
-    $('#linea-noche').textContent = `Alistarse ${d.horas.alistarse} · dejo celu hasta ${d.horas.dejarCelu} · dormido ${d.horas.dormido}`
     const s = d.tarjetas.sueno
     const yaDejo = s && s.estaNoche
     const boton = $('#dejo-celu')
@@ -148,11 +148,11 @@
     }
   }
 
-  /** Pilar Entrenamiento: mantener apretado abre Mis rutinas (Más ya no la tiene). Tocar sigue empezando el entreno. */
-  function rutinasAlMantener(b) {
+  /** Mantener apretado un pilar: Entrenamiento abre Mis rutinas (Más ya no la tiene); Dormir a horario abre los ajustes de Sueño. Tocar sigue igual. */
+  function alMantener(b, destino) {
     let largo = null
     const soltar = () => { if (largo) { clearTimeout(largo); largo = null } }
-    b.onpointerdown = () => { delete b.dataset.largo; largo = setTimeout(() => { largo = null; b.dataset.largo = '1'; location.href = '/entreno' }, 480) }
+    b.onpointerdown = () => { delete b.dataset.largo; largo = setTimeout(() => { largo = null; b.dataset.largo = '1'; location.href = destino }, 480) }
     b.onpointerup = soltar
     b.onpointerleave = soltar
     b.onpointercancel = soltar

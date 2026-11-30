@@ -255,7 +255,7 @@
 .semana-metas.simple .semana-puntos { min-height: 5px; }
 .semana-metas.simple .semana-puntos .semana-punto { width: 5px; height: 5px; margin-top: 0; }
 /* Encabezado: «Día X de 90» igual de grande; fecha, fases y barra del horario más bajas. */
-.app .cabecera { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 4px; }
+.app .cabecera { padding-top: calc(6px + var(--arriba, env(safe-area-inset-top, 0px))); padding-bottom: 4px; }
 .app .banda-prueba + .cabecera { padding-top: 6px; }
 .app .cabecera .fecha { font-size: 0.8rem; line-height: 1.15; margin-top: 1px; }
 .app .cabecera .fecha a { font-size: 0.68rem !important; }
@@ -415,7 +415,7 @@ body .barra-horario-fija:not(.fija) .hor-correr { padding: 3px 9px; font-size: 0
 }
 
 /* v0.85 · Duelo quieto: frente a frente, en guardia, respirando con el viento y la lluvia. */
-.dq-capa { position: fixed; inset: 0; z-index: 210; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(24px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom)); background: radial-gradient(ellipse at 50% 62%, #1d1f22 0%, #0b0c0d 70%); color: #f3efe6; overflow: hidden; animation: dq-entrar 260ms ease-out both; user-select: none; -webkit-tap-highlight-color: transparent; }
+.dq-capa { position: fixed; inset: 0; z-index: 210; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(24px, var(--arriba, env(safe-area-inset-top, 0px))) 16px max(22px, env(safe-area-inset-bottom)); background: radial-gradient(ellipse at 50% 62%, #1d1f22 0%, #0b0c0d 70%); color: #f3efe6; overflow: hidden; animation: dq-entrar 260ms ease-out both; user-select: none; -webkit-tap-highlight-color: transparent; }
 @keyframes dq-entrar { from { opacity: 0; } to { opacity: 1; } }
 .dq-arriba { position: relative; z-index: 2; text-align: center; display: grid; gap: 4px; margin-top: 4vh; }
 .dq-titulo { font-size: clamp(2rem, 9.5vw, 2.8rem); font-weight: 800; letter-spacing: -0.01em; line-height: 1.05; }
