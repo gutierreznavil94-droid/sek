@@ -2,6 +2,8 @@
 
 **Qué hace:** la pantalla **Hoy** como tablero (pilares + la tarjeta chica de cada módulo; tocar el pilar Entrenamiento empieza el entreno y mantenerlo apretado abre Mis rutinas, también en día de descanso; mantener apretado «Dormir a horario» abre los ajustes de Sueño, `/sueno?ajustes=1`), el **Calendario**, **Mi horario**, feriados, fechas clave y el bloqueo de la app en modo sueño (parte 2). Y además (parte 1, pilares y cierre): los pilares y compromisos de cada día (cumplir, tarde, omitir, extra, reprogramar, deshacer, corregir), el cierre de los días pendientes (lo sin marcar queda omitido, el límite de juego se decide, «Comer según el plan» se evalúa, lo no cumplido resta, bonus de racha cada 7 días), cumplimiento, racha, valor de los atributos, excepciones (enfermedad, viaje) y el Tajo.
 
+**Pantalla Hoy (0.27):** cada sección (Pilares, Series, Metas, Comida, Forja, 3·2·1, Hoy me toca a mí) va separada con un trazo de pincel negro clarito a la izquierda y un vidrio oscuro que se desvanece a la derecha (`pantallas/hoy.css`, al final).
+
 ## Lo que ofrece su ventanilla
 
 | Función | Para qué |
