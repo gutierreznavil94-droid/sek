@@ -12,30 +12,31 @@
 </head>
 <body>
   <main class="contenido">
-    <a class="boton ancho hor-boton" href="/horario"><span>Mi horario<span class="desc">bloques fijos de la semana: colegio, trabajo, entreno</span></span><span class="flecha">›</span></a>
-    <div class="fila entre">
+    <div class="fila entre cal-cab">
       <button class="boton chico" id="anterior" aria-label="Mes anterior">‹</button>
-      <h1 class="cal-titulo" style="text-transform: capitalize;"><span class="cal-kanji" aria-hidden="true">暦</span><span id="titulo-mes"></span></h1>
+      <h1 class="cal-titulo crece" style="text-transform: capitalize; justify-content: center;"><span class="cal-kanji" aria-hidden="true">暦</span><span id="titulo-mes"></span></h1>
       <button class="boton chico" id="siguiente" aria-label="Mes siguiente">›</button>
+      <a class="boton chico cal-horario" href="/horario" aria-label="Mi horario: bloques fijos de la semana">🕒</a>
     </div>
+    <div class="cal-resumen" id="resumen" aria-live="polite"></div>
     <section class="tarjeta">
       <div class="calendario tinta" id="rejilla"></div>
-      <ul class="cal-leyenda" aria-label="Qué significa cada marca">
-        <li><span class="cal-barra muestra"><i class="cumplido"></i><i class="cumplido"></i><i class="omitido"></i><i></i></span> pilares: verde hecho, rojo no</li>
-        <li><span class="cal-rio muestra"></span> forja cumplida</li>
-        <li><b class="cal-icono hoy">今</b> hoy</li>
-        <li><b class="cal-icono marca">印</b> día marcado</li>
-        <li><b class="cal-icono clave">印</b> fecha clave</li>
-        <li><b class="cal-icono caida">墓</b> caída</li>
-        <li><b class="cal-icono feriado">祝</b> feriado</li>
-        <li><span class="cal-muestra-dia completo"></span> día completo</li>
-        <li><span class="cal-muestra-dia fase"></span> inicio de fase</li>
-        <li><span class="cal-muestra-dia libre"></span> día libre</li>
-        <li><b class="cal-mas">·</b> hay más: tocá el día</li>
-      </ul>
-      <p class="cal-pista">Mantené apretado un día para marcarlo (cambio de estilo, algo importante…)</p>
     </section>
-    <div id="marca-fila"></div>
+    <section class="tarjeta compacta cal-significa" aria-label="Qué significa cada cosa">
+      <b class="chico">Qué significa cada cosa</b>
+      <ul>
+        <li><i class="cal-color todo"></i>todos los pilares</li>
+        <li><i class="cal-color algunos"></i>algunos pilares</li>
+        <li><i class="cal-color ninguno"></i>ningún pilar</li>
+        <li><b class="cal-icono hoy">今</b>hoy</li>
+        <li><b class="cal-icono clave">印</b>fecha clave</li>
+        <li><b class="cal-icono marca">印</b>día marcado</li>
+        <li><span class="cal-lapida" aria-hidden="true"></span>caída</li>
+        <li><b class="cal-icono feriado">祝</b>feriado</li>
+        <li><span class="cal-rio muestra"></span>forja cumplida</li>
+        <li class="texto-3">Mantené apretado un día para marcarlo</li>
+      </ul>
+    </section>
     <div id="detalle"></div>
   </main>
   <script src="/comun/marco.js"></script>

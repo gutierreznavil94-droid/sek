@@ -1,4 +1,56 @@
-/* Calendario (v0.88.27): lo poco que cambia porque acá algunos botones son enlaces (<a>) en vez de <button>. */
+/* Calendario (0.25, como lo armó Navil): mes limpio, días pintados por cómo te fue, «Qué significa cada cosa» pegado al mes y el día corto. */
 a.barra-fases { display: flex; text-decoration: none; }
-a.hor-boton, .hor-dia-lista a, .hoja a.boton { text-decoration: none; }
+a.hor-boton, .hor-dia-lista a, .hoja a.boton, a.cal-horario { text-decoration: none; }
 .hoja a.boton { display: inline-flex; justify-content: center; }
+
+/* 1. Arriba: ‹ mes › y el 🕒 de Mi horario */
+.cal-cab { gap: 6px; }
+.cal-cab .cal-titulo { font-size: 1.3rem; margin: 0; }
+a.cal-horario { display: inline-grid; place-items: center; }
+
+/* 2. Resumen del mes en una línea */
+.cal-resumen { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; color: var(--texto-2); padding: 8px 12px; border: 1px solid rgba(var(--papel-rgb), 0.14); border-radius: 12px; background: rgba(var(--papel-rgb), 0.04); }
+.cal-resumen b { color: var(--texto); }
+.cal-resumen:empty { display: none; }
+
+/* 3. Cada día pintado según los pilares: verde todos, ámbar algunos, rojo ninguno. Lo que no llegó queda liso. */
+.calendario.tinta .cal-dia.completo { background: rgba(var(--verde-rgb), 0.2); }
+.calendario.tinta .cal-dia.completo::after { content: none; }
+.calendario.tinta .cal-dia.algunos { background: rgba(217, 164, 65, 0.15); }
+.calendario.tinta .cal-dia.ninguno { background: rgba(200, 16, 46, 0.2); }
+.calendario.tinta .cal-dia.completo .num, .calendario.tinta .cal-dia.algunos .num, .calendario.tinta .cal-dia.ninguno .num { color: var(--texto); }
+.calendario.tinta .cal-dia.futuro { background: rgba(var(--papel-rgb), 0.025); color: var(--texto-3); }
+.cal-dia .cal-iconos { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; align-items: center; }
+.cal-dia .cal-iconos .cal-icono { position: static; }
+
+/* La caída: una lápida chica dibujada (en vez de 墓) */
+.cal-lapida { display: inline-block; width: 10px; height: 12px; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M2 12.6V5a4 4 0 0 1 8 0v7.6z' fill='%23a39b90'/%3E%3Cpath d='M6 3.6v5M4.2 5.6h3.6' stroke='%23121110' stroke-width='1.3'/%3E%3Crect x='0.3' y='12.4' width='11.4' height='1.6' rx='.6' fill='%236b645c'/%3E%3C/svg%3E"); vertical-align: -2px; }
+.cal-significa .cal-lapida { width: 13px; height: 15px; }
+
+/* 4. Qué significa cada cosa, justo debajo del mes */
+.cal-significa ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; font-size: 0.8rem; color: var(--texto-2); }
+.cal-significa li { display: flex; align-items: center; gap: 6px; }
+.cal-significa li:last-child { grid-column: 1 / -1; }
+.cal-significa .cal-icono { font-size: 0.85rem; }
+.cal-color { display: inline-block; width: 11px; height: 11px; border-radius: 3px; flex: none; }
+.cal-color.todo { background: rgba(var(--verde-rgb), 0.55); }
+.cal-color.algunos { background: rgba(217, 164, 65, 0.5); }
+.cal-color.ninguno { background: rgba(200, 16, 46, 0.55); }
+.cal-significa .cal-rio.muestra { width: 18px; margin: 0; }
+
+/* 5 y 6. El día corto */
+.cal-dia-cab { gap: 8px; }
+.cal-sello { font-family: 'Pincel', 'Noto Serif JP', serif; min-width: 34px; min-height: 34px; border-radius: 8px; border: 1.5px dashed rgba(200, 16, 46, 0.7); background: transparent; color: rgba(200, 16, 46, 0.9); font-size: 1rem; display: grid; place-items: center; cursor: pointer; }
+.cal-sello.puesto { background: var(--acento); border: 0; color: #f3efe6; }
+.cal-p4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 6px 0; }
+.cal-p4 button { background: rgba(var(--papel-rgb), 0.06); border: 0; border-top: 3px solid rgba(var(--papel-rgb), 0.2); border-radius: 9px; padding: 7px 6px; display: flex; flex-direction: column; gap: 1px; text-align: left; color: var(--texto); font: inherit; cursor: pointer; min-height: 44px; }
+.cal-p4 button.cumplido { border-top-color: var(--verde); }
+.cal-p4 button.tarde { border-top-color: rgba(var(--verde-rgb), 0.5); }
+.cal-p4 button.omitido { border-top-color: var(--rojo-apagado); }
+.cal-p4 button.descanso { border-top-style: dashed; opacity: 0.6; }
+.cal-p4 b { font-size: 0.82rem; }
+.cal-p4 small { font-size: 0.7rem; color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-p4 .cumplido small { color: var(--verde); }
+.cal-b3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.cal-b3 .boton { padding-inline: 4px; white-space: nowrap; }
+.cal-b3 .k { font-family: 'Pincel', 'Noto Serif JP', serif; color: rgba(var(--violeta-rgb), 1); }

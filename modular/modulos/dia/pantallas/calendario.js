@@ -1,6 +1,8 @@
-// Pantalla Calendario, igual que la v0.88.27 (Calendario.tsx de la app vieja) pero en HTML+JS.
-// El mes: cada día con la barrita de pilares, sus íconos (hoy, marcado, fecha clave, caída, feriado) y el río de la forja.
-// Tocar un día: metas, fechas clave, horario y pilares de ese día. Mantener apretado: marcarlo (印).
+// Pantalla Calendario (0.25, como la armó Navil sobre la de la v0.88.27).
+// Arriba ‹ mes › y 🕒 (Mi horario); el resumen del mes en una línea; cada día pintado según los pilares
+// (verde todos, ámbar algunos, rojo ninguno) con sus íconos (hoy, marcado, fecha clave, lápida de caída, feriado) y el río de la forja;
+// «Qué significa cada cosa» pegado al mes. Hoy abierto de entrada. El día corto: 印, pilares en cuadritos, meta y 3 botones (Horario, Fecha clave, Más).
+// Mantener apretado un día: marcarlo (印).
 // Pide a: /api/dia/calendario, /api/ciclo, /api/ciclo/metas, /api/habitos (forja), /api/habitos/fotos (marcas),
 // /api/habitos/caidas, /api/dia/compromisos, /api/dia/horario/dia, /api/xp/historial.
 (function () {
@@ -26,12 +28,13 @@
   /** Todo lo del mes, en paralelo. Lo que no está (un módulo apagado) queda vacío. */
   async function cargar(m) {
     mes = m
-    const [cal, ciclo, metas, habitos, fotos] = await Promise.all([
+    const [cal, ciclo, metas, habitos, fotos, racha] = await Promise.all([
       api(`/api/dia/calendario?mes=${m}`),
       api('/api/ciclo').catch(() => null),
       api('/api/ciclo/metas').catch(() => null),
       api('/api/habitos').catch(() => null),
       api('/api/habitos/fotos').catch(() => null),
+      api('/api/dia/racha').catch(() => null),
     ])
     const caidas = await api(`/api/habitos/caidas?desde=${cal.desde}&hasta=${cal.hasta}`).catch(() => ({ porDia: {} }))
     const forja = new Set()
@@ -47,7 +50,10 @@
       marcas: new Map(((fotos && fotos.marcas) || []).map((x) => [x.fecha, x])),
       caidas: caidas.porDia || {},
       forja,
+      racha: racha ? racha.racha : null,
     }
+    // 5. Hoy abierto de entrada (si el mes que se ve es el de hoy y no hay otro día elegido).
+    if (!sel || sel.slice(0, 7) !== m) sel = cal.hoy && cal.hoy.slice(0, 7) === m ? cal.hoy : null
     pintar()
   }
 
@@ -55,39 +61,58 @@
   const esDiaCero = (f) => !!(d.ciclo && d.ciclo.diaCero && d.ciclo.diaCero === f)
   const cuantasCaidas = (f) => { const x = d.caidas[f]; return Array.isArray(x) ? x.length : Number(x) || 0 }
 
+  /** Cómo te fue con los pilares ese día: todos, algunos o ninguno (tarde cuenta como hecho). Null si no aplica. */
+  function comoFue(pilares) {
+    const aplican = pilares.filter((p) => p.estado !== 'descanso')
+    if (!aplican.length) return null
+    const hechos = aplican.filter((p) => p.estado === 'cumplido' || p.estado === 'tarde').length
+    return hechos === aplican.length ? 'completo' : hechos > 0 ? 'algunos' : 'ninguno'
+  }
+
+  const LAPIDA = '<span class="cal-lapida"></span>'
+
   function pintar() {
     const [a, m] = mes.split('-').map(Number)
     $('#titulo-mes').textContent = `${MESES[m - 1]} ${a}`
     const huecos = (diaSemana(d.desde) + 6) % 7
     const celdas = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<div class="cab">${x}</div>`)
     for (let i = 0; i < huecos; i++) celdas.push('<div class="cal-dia vacio"></div>')
+    let completos = 0
+    let caidas = 0
+    let claves = 0
     for (const x of d.dias) {
       const f = x.fecha
       const cero = esDiaCero(f)
       const dentro = enCiclo(f)
       const dia = d.ciclo ? diaDelCiclo(d.ciclo.inicio, f) : 0
       const puntos = dentro || cero ? x.pilares : []
-      const completo = f <= d.hoy && puntos.length > 0 && puntos.every((p) => p.estado === 'cumplido' || p.estado === 'descanso') && puntos.some((p) => p.estado === 'cumplido')
-      const clases = ['cal-dia', cero ? 'dia-cero' : !dentro ? 'fuera' : '', f === d.hoy ? 'hoy tema-remarque-hoy' : '', sel === f ? 'seleccionado' : '',
-        x.excepcion ? 'excepcion' : '', x.feriado ? 'feriado' : '', dentro && (dia - 1) % d.diasPorFase === 0 ? 'fase-inicio' : '', completo ? 'completo' : ''].filter(Boolean)
+      // Los días que ya pasaron se pintan; hoy y lo que viene quedan lisos.
+      const fue = f < d.hoy && !x.excepcion ? comoFue(puntos) : null
+      if (fue === 'completo') completos++
+      caidas += cuantasCaidas(f)
+      claves += x.fechasClave.length
+      const clases = ['cal-dia', cero ? 'dia-cero' : !dentro ? 'fuera' : '', f === d.hoy ? 'hoy tema-remarque-hoy' : '', f > d.hoy ? 'futuro' : '', sel === f ? 'seleccionado' : '',
+        x.excepcion ? 'excepcion' : '', x.feriado ? 'feriado' : '', dentro && (dia - 1) % d.diasPorFase === 0 ? 'fase-inicio' : '', fue || ''].filter(Boolean)
       // Hasta 2 íconos, por prioridad: hoy → marcado → fecha clave → caída → feriado. Si hay más, «·».
       const iconos = []
-      if (f === d.hoy) iconos.push(['今', 'hoy'])
-      if (d.marcas.has(f)) iconos.push(['印', 'marca'])
-      if (x.fechasClave.length) iconos.push(['印', 'clave'])
-      if (cuantasCaidas(f) > 0) iconos.push(['墓', 'caida'])
-      if (x.feriado) iconos.push(['祝', 'feriado'])
-      const etiqueta = `${fechaLarga(f)}${cero ? ', Día 0: calentamiento' : dentro ? `, día ${dia}` : ''}${cuantasCaidas(f) ? ', caída superada' : ''}${x.fechasClave.length ? `, fecha clave: ${x.fechasClave.map((c) => c.titulo).join(', ')}` : ''}`
+      if (f === d.hoy) iconos.push('<span class="cal-icono hoy">今</span>')
+      if (d.marcas.has(f)) iconos.push('<span class="cal-icono marca">印</span>')
+      if (x.fechasClave.length) iconos.push('<span class="cal-icono clave">印</span>')
+      if (cuantasCaidas(f) > 0) iconos.push(LAPIDA)
+      if (x.feriado) iconos.push('<span class="cal-icono feriado">祝</span>')
+      const etiqueta = `${fechaLarga(f)}${cero ? ', Día 0: calentamiento' : dentro ? `, día ${dia}` : ''}${fue === 'completo' ? ', todos los pilares' : fue === 'algunos' ? ', algunos pilares' : fue === 'ninguno' ? ', ningún pilar' : ''}${cuantasCaidas(f) ? ', caída superada' : ''}${x.fechasClave.length ? `, fecha clave: ${x.fechasClave.map((c) => c.titulo).join(', ')}` : ''}`
       celdas.push(`<div class="${clases.join(' ')}" data-f="${f}" role="button" aria-label="${esc(etiqueta)}">
         <span class="num">${Number(f.slice(8))}</span>${cero ? '<span class="cal-cero" aria-hidden="true">Día 0</span>' : ''}
-        ${iconos.length ? `<span class="cal-iconos" aria-hidden="true">${iconos.slice(0, 2).map(([k, c]) => `<span class="cal-icono ${c}">${k}</span>`).join('')}${iconos.length > 2 ? '<span class="cal-mas">·</span>' : ''}</span>` : ''}
-        ${puntos.length ? `<span class="cal-barra" aria-hidden="true">${puntos.map((p) => `<i class="${f > d.hoy ? '' : p.estado}"></i>`).join('')}</span>` : ''}
+        ${iconos.length ? `<span class="cal-iconos" aria-hidden="true">${iconos.slice(0, 2).join('')}${iconos.length > 2 ? '<span class="cal-mas">·</span>' : ''}</span>` : ''}
+        ${puntos.length && f <= d.hoy ? `<span class="cal-barra" aria-hidden="true">${puntos.map((p) => `<i class="${p.estado}"></i>`).join('')}</span>` : ''}
         ${d.forja.has(f) ? `<span class="cal-rio ${d.forja.has(sumarDias(f, -1)) ? 'une-izq' : ''} ${d.forja.has(sumarDias(f, 1)) ? 'une-der' : ''}" aria-hidden="true"></span>` : ''}
       </div>`)
     }
     $('#rejilla').innerHTML = celdas.join('')
     for (const el of $('#rejilla').querySelectorAll('[data-f]')) tocable(el)
-    marcaFila()
+    const plural = (n, uno, varios) => `<b>${n}</b> ${n === 1 ? uno : varios}`
+    $('#resumen').innerHTML = d.ciclo ? [plural(completos, 'día completo', 'días completos'), mes === d.hoy.slice(0, 7) && d.racha != null ? `racha <b>${d.racha}</b>` : '',
+      plural(caidas, 'caída', 'caídas'), plural(claves, 'fecha clave', 'fechas clave')].filter(Boolean).map((t) => `<span>${t}</span>`).join('') : ''
     seguro(detalle)()
   }
 
@@ -103,17 +128,10 @@
     el.onclick = () => {
       if (largo) { largo = false; return }
       const f = el.dataset.f
-      enfocar = sel !== f
+      enfocar = false
       sel = sel === f ? null : f
       pintar()
     }
-  }
-
-  function marcaFila() {
-    if (!sel) { $('#marca-fila').innerHTML = ''; return }
-    const m = d.marcas.get(sel)
-    $('#marca-fila').innerHTML = `<div class="fila entre tarjeta compacta cal-marca-fila">${m ? `<span><span class="cal-marca muestra">印</span> ${esc(m.texto)}</span>` : '<span class="texto-3 chico">Sin marca este día</span>'}<button type="button" class="boton chico suave">${m ? 'Editar' : '印 Marcar este día'}</button></div>`
-    $('#marca-fila button').onclick = () => marcar(sel)
   }
 
   function marcar(f) {
@@ -141,11 +159,28 @@
     }
   }
 
-  // ---------- Debajo del calendario: el día elegido ----------
+  // Nombre corto de cada pilar para los cuadritos del día.
+  const CORTO = { entrenamiento: 'Entreno', empresa: 'Empresa', manga: 'Manga', acostarse: 'Dormir' }
+  const corto = (p) => CORTO[p.accionId] || String(p.nombre).split(' ')[0]
+
+  /** Lo de abajo del cuadrito: «✓ 18:40», «tarde», «falta · 20:50»… */
+  function lineaPilar(p, c, futuro) {
+    if (p.estado === 'descanso') return 'no aplica'
+    if (futuro) return p.horaLimite ? `hasta ${p.horaLimite}` : 'pendiente'
+    switch (p.estado) {
+      case 'cumplido': return c && c.finReal ? `✓ ${hora(c.finReal)}` : '✓ hecho'
+      case 'tarde': return `tarde ${(c && c.retrasoMinutos) || 0} min`
+      case 'omitido': return '✕ no'
+      default: return p.horaLimite ? `falta · ${p.horaLimite}` : 'falta'
+    }
+  }
+
+  // ---------- Debajo del calendario: el día elegido, corto ----------
   async function detalle() {
     if (!sel) { $('#detalle').innerHTML = ''; return }
     const f = sel
     const x = d.dias.find((y) => y.fecha === f)
+    if (!x) { $('#detalle').innerHTML = ''; return }
     const [comp, horario, xp] = await Promise.all([
       api(`/api/dia/compromisos?fecha=${f}`).catch(() => ({ compromisos: [] })),
       api(`/api/dia/horario/dia?fecha=${f}`).catch(() => null),
@@ -157,44 +192,42 @@
     const cero = esDiaCero(f)
     const dentro = enCiclo(f) || cero
     const dia = d.ciclo ? diaDelCiclo(d.ciclo.inicio, f) : 0
-    const corregible = f < d.hoy && Date.parse(d.hoy) - Date.parse(f) <= 2 * 86400000
+    const futuro = f > d.hoy
     const metas = d.metas.filter((m) => m.fecha === f)
     const nCaidas = cuantasCaidas(f)
+    const marca = d.marcas.get(f)
+    const aplican = x.pilares.filter((p) => p.estado !== 'descanso')
+    const hechos = aplican.filter((p) => p.estado === 'cumplido' || p.estado === 'tarde').length
+    const faltan = f === d.hoy ? aplican.filter((p) => p.estado === 'pendiente').length : 0
+    const linea = dentro ? [`${hechos} de ${aplican.length} pilares`, futuro ? '' : `+${totalXp} XP`, faltan ? `faltan ${faltan}` : '', !futuro && x.porcentaje != null && f !== d.hoy ? `${x.porcentaje} %` : ''].filter(Boolean).join(' · ') : 'Fuera del ciclo: ese día no se registra nada.'
 
     const filasMetas = metas.map((m) => `<div class="meta-rapida ${m.est}" data-meta="${esc(m.id)}"><button class="meta-casilla" role="checkbox" aria-checked="${m.est === 'cumplida'}" aria-label="${esc(m.titulo)}">${m.est === 'cumplida' ? '✓' : ''}</button><span class="meta-titulo">${esc(m.titulo)}</span></div>`).join('')
-    const bloques = horario ? horario.bloques.filter((b) => b.tipo !== 'dormir') : []
-    const huecos = horario ? horario.huecos || [] : []
-    const libre = (h) => `${h.desde}–${h.hasta} (${h.minutos >= 60 ? `${Math.floor(h.minutos / 60)} h${h.minutos % 60 ? ` ${h.minutos % 60}` : ''}` : `${h.minutos} min`})`
-    const pilares = x.pilares.map((p, i) => {
+    const cuadritos = dentro ? `<div class="cal-p4">${x.pilares.map((p, i) => {
       const c = compromisos.find((y) => y.accionId === p.accionId)
-      const tipo = c && c.accion ? c.accion.tipo : 'compromiso'
-      const esCelu = tipo === 'acostarse'
-      const corregir = corregible && c && c.estado !== 'reprogramado' && !esCelu
-      return `<div class="pilar-fila ${f > d.hoy ? 'futuro' : p.estado}"><span class="punto" aria-hidden="true"></span><span class="icono">${iconoPilar(p.accionId, tipo)}</span>
-        <span class="crece col" style="gap: 0;"><b class="chico"><span class="texto-3 mono">${i + 1} </span>${esc(p.nombre)}</b><span class="muy-chico texto-3">${textoPilar(p.estado, c, esCelu, f > d.hoy)}</span></span>
-        ${corregir ? `<button class="boton chico suave" data-corregir="${esc(c.id)}" data-a="${c.estado === 'completado' ? 'omitido' : 'completado'}">${c.estado === 'completado' ? 'No lo hice' : 'Sí lo hice'}</button>` : ''}</div>`
-    }).join('')
+      return `<button type="button" class="${futuro ? '' : p.estado}" data-pilar="${i}" aria-label="${esc(p.nombre)}: ${esc(lineaPilar(p, c, futuro))}"><b>${esc(corto(p))}</b><small>${esc(lineaPilar(p, c, futuro))}</small></button>`
+    }).join('')}</div>` : ''
 
     $('#detalle').innerHTML = `<section class="tarjeta compacta">
-      <div class="fila entre"><b>${fechaLarga(f)}${dentro ? `<span class="texto-3 chico"> · ${cero ? 'Día 0, calentamiento ✨' : `día ${dia}`}</span>` : ''}</b><span class="chico texto-3">${f > d.hoy ? '' : `+${totalXp} XP`}${x.porcentaje != null ? ` · ${x.porcentaje} %` : ''}</span></div>
+      <div class="fila entre cal-dia-cab"><b>${fechaLarga(f)}${dentro ? `<span class="texto-3 chico"> · ${cero ? 'Día 0, calentamiento ✨' : `día ${dia}`}</span>` : ''}</b>
+        <button type="button" class="cal-sello ${marca ? 'puesto' : ''}" data-marca aria-label="${marca ? 'Día marcado: editar' : 'Marcar este día'}">印</button></div>
+      ${marca ? `<p class="chico texto-2" style="margin: 0;">${esc(marca.texto)}</p>` : ''}
+      <p class="chico texto-2" style="margin: 2px 0 0;">${linea}</p>
+      ${nCaidas ? `<p class="muy-chico texto-2 fila" style="gap: 6px; margin: 2px 0;">${LAPIDA.repeat(nCaidas)} ${nCaidas === 1 ? 'Una caída' : `${nCaidas} caídas`} ese día · nuevo round, seguiste</p>` : ''}
+      ${cuadritos}
+      ${x.fechasClave.map((fc) => `<button type="button" class="clave-fila" data-fc="${esc(fc.id)}" aria-label="Fecha clave: ${esc(fc.titulo)}. Tocá para editar"><span class="sello-clave grande" aria-hidden="true">印</span><span class="crece col" style="gap: 0;"><b class="chico">${esc(fc.titulo)}</b>${fc.nota || fc.anual || fc.hora ? `<span class="muy-chico texto-3">${esc([fc.hora ? `${fc.hora}${fc.horaFin ? `–${fc.horaFin}` : ''}` : '', fc.nota, fc.anual ? 'cada año' : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></button>`).join('')}
       <div class="metas-del-dia">
-        ${f >= d.hoy ? `<form class="campo-meta"><input placeholder="Escribir meta" enterkeyhint="done" aria-label="Escribir meta para ${f}"><button type="submit" class="boton chico" disabled>Guardar</button></form>` : ''}
+        ${f >= d.hoy ? `<form class="campo-meta"><input placeholder="Escribir meta para este día" enterkeyhint="done" aria-label="Escribir meta para ${f}"><button type="submit" class="boton chico" disabled>Guardar</button></form>` : ''}
         ${filasMetas}
-        ${f < d.hoy && !metas.length ? '<p class="muy-chico texto-3">Sin metas ese día. En días pasados no se agregan.</p>' : ''}
       </div>
-      ${nCaidas ? `<p class="muy-chico texto-2 fila" style="gap: 6px; margin: 2px 0;"><span class="caidas-fila">${'墓'.repeat(nCaidas)}</span>${nCaidas === 1 ? 'Una caída' : `${nCaidas} caídas`} ese día · nuevo round, seguiste</p>` : ''}
-      <div class="claves-del-dia">
-        ${x.fechasClave.map((fc) => `<button type="button" class="clave-fila" data-fc="${esc(fc.id)}" aria-label="Fecha clave: ${esc(fc.titulo)}. Tocá para editar"><span class="sello-clave grande" aria-hidden="true">印</span><span class="crece col" style="gap: 0;"><b class="chico">${esc(fc.titulo)}</b>${fc.nota || fc.anual || fc.hora ? `<span class="muy-chico texto-3">${esc([fc.hora ? `${fc.hora}${fc.horaFin ? `–${fc.horaFin}` : ''}` : '', fc.nota, fc.anual ? 'cada año' : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></button>`).join('')}
-        <button type="button" class="boton chico suave clave-nueva">+ fecha clave</button>
+      <div class="cal-b3">
+        <button type="button" class="boton chico suave" data-horario>🕒 Horario</button>
+        <button type="button" class="boton chico suave" data-clave><span class="k">印</span> Fecha clave</button>
+        <button type="button" class="boton chico suave" data-mas>⋯ Más</button>
       </div>
-      ${bloques.length ? `<div class="hor-dia-lista"><div class="fila entre"><span class="seccion-titulo">Horario</span><a class="chico texto-3" href="/horario">Mi horario ›</a></div>
-        ${bloques.map((b) => `<button type="button" class="hor-dia-fila ${b.tipo} ${b.apagado ? 'apagado' : ''}" data-bloque="${esc(b.id)}" ${b.origen === 'fechaClave' ? 'disabled' : ''}><i class="hor-muestra ${b.tipo}" aria-hidden="true"></i><span class="crece">${esc(b.nombre)}<span class="texto-3 chico"> · ${b.desde}–${b.hasta}${b.variable ? ' · hoy' : ''}</span></span><span class="chico texto-3">${b.apagado ? (b.motivoApagado === 'feriado' ? 'feriado' : 'no hay') : f >= d.hoy && b.origen !== 'fechaClave' ? 'apagar' : ''}</span></button>`).join('')}
-        ${f >= d.hoy && huecos.length ? `<p class="chico texto-2" style="margin: 0;">Libre: ${huecos.map(libre).join(' · ')}</p>` : ''}</div>` : ''}
-      ${!dentro ? '<p class="texto-3 chico">Fuera del ciclo: ese día no se registra nada.</p>' : `<div class="pilares-lista">${pilares}</div>`}
-      <button class="boton chico ancho" data-mas>Revisión, feriado y excepción de este día ›</button>
     </section>`
 
     const sec = $('#detalle')
+    sec.querySelector('[data-marca]').onclick = () => marcar(f)
     const form = sec.querySelector('.campo-meta')
     if (form) {
       const campo = form.querySelector('input'), boton = form.querySelector('button')
@@ -224,25 +257,52 @@
       el.querySelector('.meta-casilla').onclick = alternar
       el.querySelector('.meta-titulo').onclick = alternar
     }
+    for (const el of sec.querySelectorAll('[data-pilar]')) el.onclick = () => pilarHoja(f, x.pilares[Number(el.dataset.pilar)], compromisos)
     for (const el of sec.querySelectorAll('[data-fc]')) el.onclick = () => fechaClave(f, x.fechasClave.find((y) => y.id === el.dataset.fc))
-    sec.querySelector('.clave-nueva').onclick = () => fechaClave(f, null)
-    for (const el of sec.querySelectorAll('[data-bloque]')) {
+    sec.querySelector('[data-clave]').onclick = () => fechaClave(f, null)
+    sec.querySelector('[data-horario]').onclick = () => horarioHoja(f, horario)
+    sec.querySelector('[data-mas]').onclick = () => masDelDia(x, compromisos, totalXp)
+  }
+
+  /** Tocar un pilar del día: cómo quedó y, si es de hace 1 o 2 días, corregirlo. */
+  function pilarHoja(f, p, compromisos) {
+    const c = compromisos.find((y) => y.accionId === p.accionId)
+    const tipo = c && c.accion ? c.accion.tipo : 'compromiso'
+    const esCelu = tipo === 'acostarse'
+    const corregible = f < d.hoy && Date.parse(d.hoy) - Date.parse(f) <= 2 * 86400000 && c && c.estado !== 'reprogramado' && !esCelu
+    const h = hoja(p.nombre, `
+      <p class="chico texto-3" style="margin: 0;">${fechaLarga(f)}</p>
+      <div class="fila" style="gap: 10px;"><span class="icono">${iconoPilar(p.accionId, tipo)}</span><span class="texto-2">${textoPilar(p.estado, c, esCelu, f > d.hoy)}</span></div>
+      ${corregible ? `<button type="button" class="boton ancho" data-corregir>${c.estado === 'completado' ? 'No lo hice' : 'Sí lo hice'}</button><p class="ayuda">Queda en el historial como corrección.</p>` : ''}
+      ${esCelu && f <= d.hoy ? '<p class="ayuda">Dormir a horario se marca con «Dejo celu».</p>' : ''}`)
+    const b = h.el.querySelector('[data-corregir]')
+    if (b) b.onclick = seguro(async () => {
+      await api(`/api/dia/compromisos/${encodeURIComponent(c.id)}/corregir`, { estado: c.estado === 'completado' ? 'omitido' : 'completado', motivo: 'Corrección desde el calendario' })
+      avisar('Corregido (queda en el historial)')
+      h.cerrar(); await cargar(mes)
+    })
+  }
+
+  /** El horario de ese día en una hoja: tocar un bloque lo apaga solo ese día. */
+  function horarioHoja(f, horario) {
+    const bloques = horario ? horario.bloques.filter((b) => b.tipo !== 'dormir') : []
+    const huecos = horario ? horario.huecos || [] : []
+    const libre = (hh) => `${hh.desde}–${hh.hasta} (${hh.minutos >= 60 ? `${Math.floor(hh.minutos / 60)} h${hh.minutos % 60 ? ` ${hh.minutos % 60}` : ''}` : `${hh.minutos} min`})`
+    const h = hoja(`Horario · ${fechaLarga(f)}`, `
+      ${bloques.length ? `<div class="hor-dia-lista">${bloques.map((b) => `<button type="button" class="hor-dia-fila ${b.tipo} ${b.apagado ? 'apagado' : ''}" data-bloque="${esc(b.id)}" ${b.origen === 'fechaClave' ? 'disabled' : ''}><i class="hor-muestra ${b.tipo}" aria-hidden="true"></i><span class="crece">${esc(b.nombre)}<span class="texto-3 chico"> · ${b.desde}–${b.hasta}${b.variable ? ' · hoy' : ''}</span></span><span class="chico texto-3">${b.apagado ? (b.motivoApagado === 'feriado' ? 'feriado' : 'no hay') : f >= d.hoy && b.origen !== 'fechaClave' ? 'apagar' : ''}</span></button>`).join('')}</div>` : '<p class="texto-3 chico">Sin bloques ese día.</p>'}
+      ${f >= d.hoy && huecos.length ? `<p class="chico texto-2" style="margin: 0;">Libre: ${huecos.map(libre).join(' · ')}</p>` : ''}
+      <a class="boton chico suave" href="/horario">Mi horario ›</a>`)
+    for (const el of h.el.querySelectorAll('[data-bloque]')) {
       el.onclick = seguro(async () => {
         const b = bloques.find((y) => y.id === el.dataset.bloque)
         if (b.apagado && b.motivoApagado === 'feriado') return avisar('Feriado: los obligatorios no van. Para que vaya, quitá el feriado.')
+        if (f < d.hoy) return
         await api('/api/dia/horario/apagar', { fecha: f, bloqueId: b.id, apagado: !b.apagado })
         avisar(b.apagado ? `${b.nombre}: vuelve ese día` : `${b.nombre}: ese día no hay`)
-        await detalle()
+        h.cerrar()
+        horarioHoja(f, await api(`/api/dia/horario/dia?fecha=${f}`).catch(() => null))
       })
     }
-    for (const el of sec.querySelectorAll('[data-corregir]')) {
-      el.onclick = seguro(async () => {
-        await api(`/api/dia/compromisos/${encodeURIComponent(el.dataset.corregir)}/corregir`, { estado: el.dataset.a, motivo: 'Corrección desde el calendario' })
-        avisar('Corregido (queda en el historial)')
-        await cargar(mes)
-      })
-    }
-    sec.querySelector('[data-mas]').onclick = () => masDelDia(x, compromisos, totalXp)
   }
 
   /** La hoja «Revisión, feriado y excepción de este día». */
