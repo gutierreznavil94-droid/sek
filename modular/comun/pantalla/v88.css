@@ -2952,8 +2952,24 @@ html, body { overflow-x: hidden; }
 body:has(.contenido.entreno) .sh-capa.epica { --sh-papel: #cdc8bf; --sh-lejos: #b5b0a6; --sh-lejos-2: #c1bcb2; background: #cdc8bf; }
 body:has(.contenido.entreno) .sh-epico-cielo { filter: blur(12px) grayscale(1) brightness(1.5) contrast(.6); opacity: .7; }
 body:has(.contenido.entreno) .sh-epico { background: radial-gradient(ellipse closest-side at 50% 46%, transparent 64%, rgba(18, 17, 16, .45) 90%, rgba(18, 17, 16, .9) 122%); }
-body:has(.contenido.entreno) .sh-epico-cielo, body:has(.contenido.entreno) .sh-epico-lluvia { z-index: -1; }
-body:has(.contenido.entreno) .sh-epico-lluvia { background: repeating-linear-gradient(100deg, transparent 0 11px, rgba(20, 20, 20, .14) 11px 12px); }
+/* Capas, de atrás para adelante: cielo (-4), nubes grandes (-3), lluvia lejana (-2), lluvia cerca (-1); la viñeta es el fondo de .sh-epico, arriba de todas. */
+body:has(.contenido.entreno) .sh-epico-cielo { z-index: -4; }
+body:has(.contenido.entreno) .sh-epico::before { content: ''; position: absolute; inset: -10% -100% 0 0; z-index: -3; pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='900'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.014' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12  0 0 0 0 0.115  0 0 0 0 0.11  0 0 0 2.6 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E") 0 0 / 600px 900px repeat-x,
+    linear-gradient(180deg, rgba(30, 29, 27, .55), rgba(30, 29, 27, .15) 45%, rgba(30, 29, 27, .3));
+  animation: sh-entreno-nubes 40s linear infinite; }
+@keyframes sh-entreno-nubes { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+body:has(.contenido.entreno) .sh-epico-lluvia { z-index: -2; }
+body:has(.contenido.entreno) .sh-epico::after { content: ''; position: absolute; inset: -30% -10% 0 -10%; z-index: -1; pointer-events: none;
+  background:
+    repeating-linear-gradient(104deg, transparent 0 23px, rgba(18, 17, 16, .32) 23px 24.5px, transparent 24.5px 61px),
+    repeating-linear-gradient(98deg, transparent 0 37px, rgba(18, 17, 16, .22) 37px 38px, transparent 38px 83px);
+  -webkit-mask-image: repeating-linear-gradient(180deg, #000 0 26px, transparent 26px 44px); mask-image: repeating-linear-gradient(180deg, #000 0 26px, transparent 26px 44px);
+  animation: sh-entreno-lluvia .45s linear infinite; }
+@keyframes sh-entreno-lluvia { from { transform: translate(0, -88px) } to { transform: translate(-22px, 0) } }
+@media (prefers-reduced-motion: reduce) { body:has(.contenido.entreno) .sh-epico::before, body:has(.contenido.entreno) .sh-epico::after { animation: none; } }
+body:has(.contenido.entreno) .sh-epico-lluvia { background: repeating-linear-gradient(100deg, transparent 0 9px, rgba(20, 20, 20, .2) 9px 10px); animation-duration: .7s; }
 body:has(.contenido.entreno) .sh-capa.epica .sh-escenario { position: relative; z-index: 2; background: radial-gradient(circle at 50% 44%, rgba(200, 16, 46, .55) 0 21%, rgba(200, 16, 46, .18) 23%, transparent 31%); }
 body:has(.contenido.entreno) .sh-capa.epica .sh-textos { position: relative; z-index: 2; }
 body:has(.contenido.entreno) .sh-capa.epica .sh-saltar { color: #2e2c2a; opacity: .75; }
