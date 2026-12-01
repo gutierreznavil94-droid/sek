@@ -2970,6 +2970,8 @@ body:has(.contenido.entreno) .sh-epico::after { content: ''; position: absolute;
 @keyframes sh-entreno-lluvia { from { transform: translate(0, -88px) } to { transform: translate(-22px, 0) } }
 @media (prefers-reduced-motion: reduce) { body:has(.contenido.entreno) .sh-epico::before, body:has(.contenido.entreno) .sh-epico::after { animation: none; } }
 body:has(.contenido.entreno) .sh-epico-lluvia { background: repeating-linear-gradient(100deg, transparent 0 9px, rgba(20, 20, 20, .2) 9px 10px); animation-duration: .7s; }
-body:has(.contenido.entreno) .sh-capa.epica .sh-escenario { position: relative; z-index: 2; background: radial-gradient(circle at 50% 44%, rgba(200, 16, 46, .55) 0 21%, rgba(200, 16, 46, .18) 23%, transparent 31%); }
+/* El paisaje un poco más ancho que la pantalla: sus bordes quedan afuera y no se ve el corte a los costados. */
+body:has(.contenido.entreno) .sh-capa.epica { overflow: hidden; }
+body:has(.contenido.entreno) .sh-capa.epica .sh-escenario { width: 106vw; max-width: none; flex-shrink: 0; position: relative; z-index: 2; background: radial-gradient(circle at 50% 44%, rgba(200, 16, 46, .55) 0 21%, rgba(200, 16, 46, .18) 23%, transparent 31%); }
 body:has(.contenido.entreno) .sh-capa.epica .sh-textos { position: relative; z-index: 2; }
 body:has(.contenido.entreno) .sh-capa.epica .sh-saltar { color: #2e2c2a; opacity: .75; }
