@@ -10,7 +10,7 @@
 2. Hace que `SEK.icono(nombre)` responda con el tema elegido: kanji (texto) si el tema lo tiene, si no el ícono dibujado (`<svg class="ico">`), si no `''`.
 3. Escucha `SEK.evento(nombre, { elemento })` y lo dibuja a la manera del tema (Shinobi: sello 済, tinta, tajo rojo; tema subido o sin efectos propios: pulso, fundido, temblor).
 4. Muestra una sola vez los avisos guardados en el servidor (hoy: `xp.nivel` → cartel «段 Nivel N» con tinta).
-5. Prende la lluvia (`lluvia.js`) si la persona no la apagó. Una página puede pedir sin lluvia con `<body data-sin-lluvia>`.
+5. Prende la lluvia (`lluvia.js`) si la persona no la apagó. Las gotas que caen inclinadas nacen también afuera del costado del que vienen, para que no quede seca la esquina de abajo. Una página puede pedir sin lluvia con `<body data-sin-lluvia>`.
 6. Con un tema subido, cambia los kanjis de la pantalla por emojis (`sin-kanjis.js`).
 
 ## Lo que ofrece en el navegador: `SEK.tema`
