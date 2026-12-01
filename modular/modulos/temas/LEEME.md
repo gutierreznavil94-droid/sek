@@ -83,6 +83,7 @@ Migración `007-temas.sql`. Ajustes que usa (de `comun/ajustes.js`): `tema` (ya 
 
 - `catalogo.js`: los temas que trae la app (lee `pantallas/*/tema.json`).
 - `revisar.js`: cuentas puras: revisar un `.sektema`, armar la definición, variables CSS. Traído de `src/temas/propios.ts` y `temas.ts`.
+- `pantallas/shinobi-barra.js`: el shinobi que camina por la barra de bloques del entreno (de `src/ui/Shinobi.tsx`). `SEK_SHINOBI_BARRA.poner(camino, indice)` / `quitar()`. Usa `medios.sprite` del tema (sin sprite, no aparece). La pantalla puede redibujar la barra: el mismo shinobi se muda y sigue caminando.
 - `pantallas/tema.js` (motor del navegador), `tema.css` (vidrio con lluvia, capas de efectos, cartel de nivel), `lluvia.js` (traído más corto de `src/ui/FondoLluvia.tsx`), `sin-kanjis.js` (de `src/temas/sinKanjis.ts`).
 - `pantallas/shinobi/`: `tema.json`, `iconos.json` (18 íconos dibujados), `fondos/` (lluvia, rayos, pc), `escenas/`, `companero/` (sprite que camina), `tajo.mp4/.webm`, `grano.png`.
 
