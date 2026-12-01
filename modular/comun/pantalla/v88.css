@@ -2947,11 +2947,11 @@ html, body { overflow-x: hidden; }
 
 /* ---------- Fondo de las escenas en el entreno (1 dic 2026, Navil: «fijate si mejoras el fondo») ----------
    Solo en la pantalla del entreno: papel gris más cálido, un sol rojo de tinta suave detrás del shinobi,
-   la lluvia más marcada y los bordes que se oscurecen hasta el negro de la pantalla (la escena no corta de golpe).
+   la lluvia más marcada y arriba y abajo se oscurece hasta el negro de la pantalla (a los costados no: Navil no quiere negro ahí).
    El cielo sigue bien borroso: la foto de fondo todavía tiene la marca de Luma. Las siluetas siguen en tinta negra. */
 body:has(.contenido.entreno) .sh-capa.epica { --sh-papel: #cdc8bf; --sh-lejos: #b5b0a6; --sh-lejos-2: #c1bcb2; background: #cdc8bf; }
 body:has(.contenido.entreno) .sh-epico-cielo { filter: blur(12px) grayscale(1) brightness(1.5) contrast(.6); opacity: .7; }
-body:has(.contenido.entreno) .sh-epico { background: radial-gradient(ellipse closest-side at 50% 46%, transparent 64%, rgba(18, 17, 16, .45) 90%, rgba(18, 17, 16, .9) 122%); }
+body:has(.contenido.entreno) .sh-epico { background: linear-gradient(180deg, rgba(18, 17, 16, .85) 0, transparent 20%, transparent 80%, rgba(18, 17, 16, .85) 100%); }
 /* Capas, de atrás para adelante: cielo (-4), nubes grandes (-3), lluvia lejana (-2), lluvia cerca (-1); la viñeta es el fondo de .sh-epico, arriba de todas. */
 body:has(.contenido.entreno) .sh-epico-cielo { z-index: -4; }
 body:has(.contenido.entreno) .sh-epico::before { content: ''; position: absolute; inset: -10% -100% 0 0; z-index: -3; pointer-events: none;

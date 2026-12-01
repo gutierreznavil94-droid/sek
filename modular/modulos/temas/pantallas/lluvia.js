@@ -147,7 +147,9 @@
       const tenue = calma ? 0.6 : 1
       for (const g of gotas) {
         g.y += g.vel * dt * lento; g.x += g.vel * dt * lento * perfil.diagonal
-        if (g.y > h + 20 || g.x > w + 60 || g.x < -60) Object.assign(g, nueva(false))
+        // Solo se renueva cuando sale por abajo o por el lado hacia donde va: las que nacen afuera del otro lado
+        // (para llenar la esquina de abajo) tienen que poder entrar. Antes se borraban al nacer y esa esquina quedaba seca.
+        if (g.y > h + 20 || (perfil.diagonal >= 0 ? g.x > w + 60 : g.x < -60)) Object.assign(g, nueva(false))
         ctx.strokeStyle = `rgba(${COLOR}, ${perfil.alfa[g.capa ? 0 : 1] * tenue})`
         ctx.lineWidth = g.capa ? 1.7 : 1.1
         ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x - g.largo * perfil.diagonal, g.y - g.largo); ctx.stroke()
