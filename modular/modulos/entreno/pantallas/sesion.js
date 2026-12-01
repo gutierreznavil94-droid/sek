@@ -175,6 +175,8 @@
     </div>`)
     clave = claveDe(t)
     conectar()
+    // El shinobi chiquito camina a la rayita del bloque que toca (al terminar todo, al final de la barra).
+    if (window.SEK_SHINOBI_BARRA) SEK_SHINOBI_BARRA.poner(document.querySelector('.entreno-camino'), b ? s.paso : s.orden.length)
   }
 
   function lineaAhora(b, d) {
@@ -416,12 +418,14 @@
   async function terminar() {
     const r = await accion('terminar')
     vibrar([100, 60, 100, 60, 300])
-    if (r && r.xpExtra) SEK.evento && SEK.evento('logro', { modulo: 'entreno' })
     SEK.evento && SEK.evento('completar', { modulo: 'entreno' })
+    // La victoria del shinobi: tira el sombrero y alza la katana (escena «logro», un toque la saltea).
+    SEK.v88.animar({ tipo: 'logro', clase: 'record', texto: 'Entreno hecho', sub: '鍛 · forjar' })
     resumen(r)
   }
   function resumen(r) {
     parar()
+    if (window.SEK_SHINOBI_BARRA) SEK_SHINOBI_BARRA.quitar()
     const x = r.resumen
     const records = x.ejercicios.filter((e) => e.record)
     const tiempos = vista.sesion.tiempos || []
