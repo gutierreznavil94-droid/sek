@@ -21,11 +21,11 @@
       { a: '/horario', k: '時', t: 'Mi horario', d: 'Bloques fijos de la semana', claves: 'horario bloques colegio facultad trabajo cursada semana' },
       { a: '/entreno/series', k: '数', t: 'Contadores', d: 'Flexiones y dominadas', claves: 'contadores flexiones dominadas series cuota extra' },
       { a: '/desafios', k: '挑', t: 'Desafíos', d: 'Tensión, No cumplí, 3·2·1 y Tajo', claves: 'desafios tension no cumpli caida duelo tajo 321 tres dos uno empezar frase' },
+      { a: '/alarmas', k: '鐘', t: 'Alarmas', d: 'Notificación, alarma o nada', claves: 'alarmas avisos notificaciones despertador sonar vibrar alistarse dormir entreno juego revision horario' },
     ] },
     { titulo: 'La app', chica: true, items: [
       { a: '/temas', icono: 'icono-tema', k: '彩', t: 'Tema', d: 'Tema y nombres', claves: 'tema temas colores apariencia shinobi subir propio nombres nombre app fases disciplina constancia' },
       { a: '/mas/ajustes', icono: 'icono-ajustes', k: '設', t: 'Ajustes', d: 'Juego, forja, lluvia', claves: 'ajustes configuracion limite juego zona horaria semana lunes aviso minutos lluvia fondo resta no cumplido xp forja habitos' },
-      { a: '/juego/apps', icono: 'icono-vigia', k: '逃', t: 'Apps que te atrapan', d: 'Te pasás y te llama', claves: 'apps tiktok instagram youtube redes tiempo uso minutos limite tension mano bloquear distraccion atrapan tajo' },
       { a: '/mas/copia', icono: 'icono-copia', k: '写', t: 'Copia', d: 'Exportar e importar', claves: 'copia seguridad backup exportar importar json texto guardar datos app vieja traer' },
       { a: '/mas/historial', icono: 'icono-historial', k: '歴', t: 'Historial', d: 'Lo que cambió', claves: 'historial cambios registro corregir anulado' },
       { a: '/ciclo', icono: 'icono-ciclo', k: '始', t: 'Nuevo ciclo', d: 'Día 1 y otros 90', claves: 'fecha inicio nuevo ciclo dia 1 empezar 90 dias reiniciar' },

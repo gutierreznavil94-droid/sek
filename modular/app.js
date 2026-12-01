@@ -35,6 +35,7 @@ const desafios = require('./modulos/desafios/rutas')
 const entrenoVentanilla = require('./modulos/entreno/ventanilla')
 const progreso = require('./modulos/progreso/rutas')
 const copia = require('./modulos/copia/rutas')
+const avisos = require('./modulos/avisos/rutas')
 
 // Datos iniciales al crear una cuenta.
 sesion.alCrearCuenta.push((id) => entrenoVentanilla.sembrar(id))
@@ -81,6 +82,7 @@ function crearApp(opciones = {}) {
   app.register(desafios)
   app.register(progreso)
   app.register(copia)
+  app.register(avisos)
 
   return app
 }

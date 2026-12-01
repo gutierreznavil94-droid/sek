@@ -301,6 +301,11 @@ async function guardarAjustesSueno(usuarioId, { horaDejarCelu, latenciaDormirseM
   return ajustesSueno(usuarioId, tx)
 }
 
+/** La frase para dormir de una noche (rota por día). La usa avisos para «Alistarse para dormir». */
+async function fraseDormir(usuarioId, noche, tx = null) {
+  return calculo.fraseDormir(await obtenerAjustes(usuarioId, tx), noche)
+}
+
 async function ajustesSueno(usuarioId, tx = null) {
   const a = await obtenerAjustes(usuarioId, tx)
   return {
@@ -411,6 +416,6 @@ async function exportar(usuarioId, tx = null) {
 module.exports = {
   nocheDe, dejoCelu, deshacerDejoCelu, dormirAHorario,
   modoActivo, entrarModo, salirModo, terminarModoSiCorresponde, registrarApertura, registrarDespertar,
-  corregirNoche, volverAEstimado, noches, resumenNoches, estadoAdaptacion, guardarAdaptacion, guardarAjustesSueno, ajustesSueno,
+  corregirNoche, volverAEstimado, noches, resumenNoches, estadoAdaptacion, guardarAdaptacion, guardarAjustesSueno, ajustesSueno, fraseDormir,
   avisoDormir, resumen, resumenHoy, aperturasEntre, importar, exportar,
 }

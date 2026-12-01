@@ -69,27 +69,79 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <TextView
-            android:id="@+id/alarma_posponer"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:background="@drawable/alarma_boton_posponer"
+        <!-- Botones: dos sellos redondos (延 posponer, 止 apagar en rojo), como eligió Navil. -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="Posponer 5 min"
-            android:textColor="#F3EFE6"
-            android:textSize="19sp"
-            android:textStyle="bold" />
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/alarma_apagar"
-            android:layout_width="match_parent"
-            android:layout_height="80dp"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/alarma_boton_apagar"
-            android:gravity="center"
-            android:text="Apagar"
-            android:textColor="#F3EFE6"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            <LinearLayout
+                android:id="@+id/alarma_posponer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="Posponer 5 minutos"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:background="@drawable/alarma_sello_posponer"
+                    android:fontFamily="@font/sello"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:text="延"
+                    android:textColor="#F3EFE6"
+                    android:textSize="40sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:importantForAccessibility="no"
+                    android:letterSpacing="0.06"
+                    android:text="Posponer 5 min"
+                    android:textColor="#E6F3EFE6"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/alarma_apagar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="Apagar"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:background="@drawable/alarma_sello_apagar"
+                    android:fontFamily="@font/sello"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:text="止"
+                    android:textColor="#FFFFFF"
+                    android:textSize="40sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:importantForAccessibility="no"
+                    android:letterSpacing="0.06"
+                    android:text="Apagar"
+                    android:textColor="#E6F3EFE6"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

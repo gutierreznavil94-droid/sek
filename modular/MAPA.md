@@ -16,6 +16,7 @@ Un módulo por tema de la vida. Cada uno tiene la misma forma (ver `modulos/jueg
      ▼
     xp
    organizacion, cuentas, temas: no usan otros módulos
+   avisos (Más → Alarmas) ──► dia, sueno, juego (nadie usa a avisos)
 ```
 
 Avisos «al revés» (el que emite no conoce a quien escucha):
@@ -152,6 +153,11 @@ Los módulos 1, 2 y 3 se pueden hacer a la vez. Después 4 y 5 en orden. Del 6 a
 **Qué hace:** el APK con Capacitor abre el servidor en vez de llevar la app adentro. Lo nativo sigue en Java: alarmas, widgets, notificaciones, Tajo encima, «Apps que te atrapan» y «Mis juegos del celu», buscar actualización.
 **Del código viejo:** `android/`, `src/nativo/sek.ts`, `src/ui/PuenteAndroid.tsx`, `src/reminders/`, `src/services/alarmas.ts`, `widgets.ts`, `juegoCelu.ts`, `actualizacion.ts`; páginas `AlarmasTelefono`, `AppsQueAtrapan`, `JuegosCelu`, `Actualizar`.
 **Necesita antes:** el servidor de prueba (REGLAS §7) para que el APK tenga a dónde conectarse.
+
+## 15. avisos (0.33)
+**Qué hace:** Más → Alarmas: 8 avisos (Juego 50 %/100 %, Alistarse, A dormir, Entreno, Empezá el entreno, Revisión, Mi horario) y alarmas propias, cada uno Notificación · Alarma · Nada. Calcula los próximos 7 días y la pantalla se los pasa a Android (Java de la v0.88.3 en `android/`).
+**Del código viejo:** `src/services/alarmas.ts`, `avisos.ts`, `src/ui/paginas/AlarmasTelefono.tsx`.
+**Usa:** dia, sueno, juego (por su ventanilla). Ver `modulos/avisos/LEEME.md`.
 
 ## Regla de las animaciones (Navil, 23 nov 2026)
 - Una animación que usa **una sola pantalla** vive en el módulo de esa pantalla: la escena del té y el Tajo en **juego**, el samurái frente a la cama en **sueno**, el guerrero bajo la lluvia en **progreso**.

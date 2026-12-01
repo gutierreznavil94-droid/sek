@@ -233,6 +233,7 @@ public class SekPlugin extends Plugin {
             a.put("cuerpo", call.getString("cuerpo", ""));
             a.put("vibrar", call.getBoolean("vibrar", true));
             a.put("sonido", call.getString("sonido", "sek"));
+            a.put("modo", call.getString("modo", "alarma"));
         } catch (Exception e) {
             call.reject("Datos de alarma inválidos");
             return;
@@ -291,6 +292,7 @@ public class SekPlugin extends Plugin {
             completa = nm == null || nm.canUseFullScreenIntent();
         }
         r.put("pantallaCompleta", completa);
+        r.put("notificaciones", androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
         call.resolve(r);
     }
 

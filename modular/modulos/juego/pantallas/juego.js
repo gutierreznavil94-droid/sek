@@ -265,33 +265,33 @@
     if (!r) return
     hoja('Cómo funciona', `
       <p>Iniciás, pausás y finalizás. La sesión activa queda guardada en el teléfono, así que cerrar la app no la pierde.</p>
-      <p class="texto-2 chico">Registrar el juego no da XP. Respetar el límite del día (${r.limiteHoy} min hoy: ${r.limiteSemanaDia} de lunes a viernes, ${r.limiteFinde} sábados, domingos y feriados) sí, y se resuelve al cerrar el día. Los límites y a qué % te avisa se cambian en el ⚙ de arriba (son los mismos de Más → Ajustes). Si jugaste sin marcar, sumalo con «Me olvidé de marcar».</p>`)
+      <p class="texto-2 chico">Registrar el juego no da XP. Respetar el límite del día (${r.limiteHoy} min hoy: ${r.limiteSemanaDia} de lunes a viernes, ${r.limiteFinde} sábados, domingos y feriados) sí, y se resuelve al cerrar el día. Los límites y «Apps que te atrapan» están en el ⚙ de arriba; a qué % te avisa, en Más → Alarmas. Si jugaste sin marcar, sumalo con «Me olvidé de marcar».</p>`)
   }
 
-  // ---------- ⚙ Ajustes del juego: los límites (los mismos de Más → Ajustes) ----------
+  // ---------- ⚙ Ajustes del juego: los límites (los mismos de Más → Ajustes) y la entrada a «Apps que te atrapan» ----------
   function ajustes() {
     const h = hoja('Ajustes del juego', `
       <div class="campo"><label for="aj-semana">Lunes a viernes (min)</label><input id="aj-semana" type="number" inputmode="numeric" min="0" max="1440" value="${r.limiteSemanaDia}"></div>
       <div class="campo"><label for="aj-finde">Sábado, domingo y feriados (min)</label><input id="aj-finde" type="number" inputmode="numeric" min="0" max="1440" value="${r.limiteFinde}"></div>
-      <div class="campo"><label for="aj-aviso">Avisarme al (%)</label><input id="aj-aviso" type="number" inputmode="numeric" min="10" max="100" value="${r.avisoPorcentaje}"></div>
       <p class="texto-3 chico" id="aj-ayuda"></p>
+      <a class="fila entre jg-apps" href="/juego/apps"><span><b>Apps que te atrapan</b><br><span class="chico texto-3">Las apps del celu y los minutos de cada una</span></span><span aria-hidden="true">›</span></a>
       <p class="error" hidden></p>
       <button class="boton primario ancho" data-guardar>Guardar</button>`)
     const n = (id) => Number(h.el.querySelector(id).value)
     const ayuda = () => {
       const lim = n('#aj-semana')
-      const pct = n('#aj-aviso')
-      h.el.querySelector('#aj-ayuda').textContent = lim > 0 && pct >= 10 && pct <= 100 ? `Con ${lim} min, te avisa a los ${Math.round((lim * pct) / 100)}.` : ''
+      const pct = r.avisoPorcentaje
+      h.el.querySelector('#aj-ayuda').textContent = lim > 0 ? `Con ${lim} min, te avisa a los ${Math.round((lim * pct) / 100)} (el % se cambia en Más → Alarmas).` : ''
     }
     h.el.querySelectorAll('input').forEach((i) => { i.oninput = ayuda })
     ayuda()
     const error = h.el.querySelector('.error')
     h.el.querySelector('[data-guardar]').onclick = async () => {
       try {
-        const cambios = { limiteJuegoSemana: n('#aj-semana'), limiteJuegoFinde: n('#aj-finde'), avisoJuegoPorcentaje: n('#aj-aviso') }
+        const cambios = { limiteJuegoSemana: n('#aj-semana'), limiteJuegoFinde: n('#aj-finde') }
         if (![cambios.limiteJuegoSemana, cambios.limiteJuegoFinde].every((x) => Number.isInteger(x) && x >= 0 && x <= 1440)) throw new Error('Los límites van de 0 a 1440 minutos, sin decimales.')
-        if (!(Number.isInteger(cambios.avisoJuegoPorcentaje) && cambios.avisoJuegoPorcentaje >= 10 && cambios.avisoJuegoPorcentaje <= 100)) throw new Error('El aviso va de 10 a 100 %.')
         pintar(await api('/api/juego/limites', cambios, 'PUT'))
+        avisosJuego()
         avisar('Guardado', { tipo: 'ok' })
         h.cerrar()
       } catch (e) {
@@ -302,7 +302,9 @@
   }
 
   // ---------- Botones del temporizador ----------
-  const accion = (ruta, despues) => seguro(async () => { pintar(await api(ruta, {})); if (despues) despues(); await cargarHistorial() })
+  // Los avisos de Juego (Más → Alarmas): al iniciar o seguir se programan según lo que queda; al pausar o terminar se cancelan.
+  const avisosJuego = () => { if (SEK.avisos) SEK.avisos.juego().catch(() => {}) }
+  const accion = (ruta, despues) => seguro(async () => { pintar(await api(ruta, {})); avisosJuego(); if (despues) despues(); await cargarHistorial() })
   $('#iniciar').onclick = accion('/api/juego/empezar')
   $('#pausar').onclick = accion('/api/juego/pausar')
   $('#reanudar').onclick = accion('/api/juego/seguir')

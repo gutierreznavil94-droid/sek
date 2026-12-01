@@ -15,7 +15,7 @@ Es el **módulo de ejemplo** del monolito: copiá su forma para armar los demás
 | `borrar(usuarioId, id, motivo?)` | Borra una sesión (queda en el historial común). |
 | `minutosDelDia(usuarioId, 'AAAA-MM-DD')` | Minutos jugados ese día (lo que cruza la medianoche se reparte). |
 | `limiteRespetado(usuarioId, fecha)` | `{ minutos, limite, respetado }`. Para el pilar «Respetar el límite de juego» del módulo **dia**. |
-| `guardarLimites(usuarioId, { limiteJuegoSemana, limiteJuegoFinde, avisoJuegoPorcentaje })` | El ⚙ de la pantalla. Mismos ajustes que Más → Ajustes (0–1440 min, aviso 10–100 %). Si uno está mal, no guarda nada. Queda en el historial. |
+| `guardarLimites(usuarioId, { limiteJuegoSemana, limiteJuegoFinde, avisoJuegoPorcentaje? })` | El ⚙ de la pantalla. Mismos ajustes que Más → Ajustes (0–1440 min). El % del aviso es opcional (desde la 0.33 se cambia en Más → Alarmas); si no viene, queda el que estaba. Si uno está mal, no guarda nada. Queda en el historial. |
 | `resumen(usuarioId)` | Todo lo de la pantalla: sesión, hoy, semana, estado del límite. |
 | `historial(usuarioId, cantidad?)` | Últimas sesiones. |
 | `conectar({ esFeriado })` | app.js le pasa `dia.esFeriado`: los feriados usan el límite de finde (juego no requiere dia, porque dia ya usa juego). |
@@ -43,7 +43,9 @@ Ajustes que usa (de `comun/ajustes.js`): `limiteJuegoSemana`, `limiteJuegoFinde`
   3. «＋ Me olvidé de marcar» (desde, hasta y motivo → `POST /api/juego/manual`);
   4. una sola tarjeta «Esta semana»: línea de resumen (semana contra el límite, días en el límite de los últimos 7) y barras con sus minutos y una rayita en el límite de cada día (verde respetaste, rojo te pasaste, hoy rayado);
   5. el historial cerrado en una línea; tocándolo se abre (buscar día, corregir, borrar);
-  6. el ⚙ arriba abre los límites → `PUT /api/juego/limites`.
+  6. el ⚙ arriba abre los límites → `PUT /api/juego/limites` y la fila «Apps que te atrapan» (`/juego/apps`, que desde la 0.33 se entra solo desde acá, ya no desde Más).
+
+  Los avisos al % y al 100 % los programa el módulo **avisos** (`/m/avisos/programar.js`, cargado en `juego.html`) al iniciar, pausar, seguir o terminar.
 
 ## Qué módulos usa
 
@@ -52,4 +54,3 @@ Ninguno. Solo `comun/`. Los feriados le llegan de **dia** por `conectar` (en `ap
 ## Pendiente (de la app vieja)
 
 - «Mis juegos del celu» (lo cuenta Android solo): llega con el módulo **celular**.
-- Avisos al acercarse al límite y el Tajo.

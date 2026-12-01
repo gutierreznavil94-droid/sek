@@ -57,3 +57,6 @@
 .jg-flecha { color: var(--texto-3); transition: transform 0.2s; }
 .jg-historial-barra.abierto .jg-flecha { transform: rotate(90deg); }
 #historial:not([hidden]) { margin-top: 10px; }
+
+/* ⚙ Ajustes del juego: la fila que lleva a «Apps que te atrapan». */
+.jg-apps { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; color: var(--texto); text-decoration: none; background: var(--fondo-2); }

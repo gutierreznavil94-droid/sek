@@ -5,7 +5,7 @@
   'use strict'
   const { api, seguro, nativo } = SEK
   const { esc, avisar } = SEK.v88
-  SEK.v88.montar({ activo: 'mas', companero: 'esquina' })
+  SEK.v88.montar({ activo: 'juego', companero: 'esquina' })
   const caja = document.getElementById('caja')
   const MINUTOS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180]
   const textoMin = (m) => (m < 60 ? `${m} min` : `${m / 60} h`.replace('.5', ' y media'))

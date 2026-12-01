@@ -24,6 +24,9 @@ const AJUSTES_INICIALES = {
   avisoJuegoPorcentaje: 80,
   // juego («Apps que te atrapan»): apps del celu con sus minutos por día; al pasarte, Android rompe la pantalla (Tajo)
   vigia: { activo: false, repetir: 15, apps: [] },
+  // avisos (Más → Alarmas): cada aviso { modo: 'notificacion'|'alarma'|'nada', hora?, vibrar? } y los propios
+  avisos: {},
+  avisosPropios: [],
   // xp
   baseNivel: 100,
   xpResta: { activa: true, porcentaje: 50, desde: null },

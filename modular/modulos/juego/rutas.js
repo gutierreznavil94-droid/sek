@@ -22,7 +22,7 @@ module.exports = async function rutasJuego(app) {
   // El ⚙ de la pantalla: los límites de juego (los mismos de Más → Ajustes).
   app.put('/api/juego/limites', {
     ...conUsuario,
-    schema: { body: { type: 'object', required: ['limiteJuegoSemana', 'limiteJuegoFinde', 'avisoJuegoPorcentaje'], properties: { limiteJuegoSemana: { type: 'number' }, limiteJuegoFinde: { type: 'number' }, avisoJuegoPorcentaje: { type: 'number' } } } },
+    schema: { body: { type: 'object', required: ['limiteJuegoSemana', 'limiteJuegoFinde'], properties: { limiteJuegoSemana: { type: 'number' }, limiteJuegoFinde: { type: 'number' }, avisoJuegoPorcentaje: { type: 'number' } } } },
   }, async (pedido) => {
     await v.guardarLimites(pedido.usuario.id, pedido.body)
     return v.resumen(pedido.usuario.id)

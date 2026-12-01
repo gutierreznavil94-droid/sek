@@ -212,6 +212,7 @@ async function guardarVigia(usuarioId, { activo, repetir, apps }, tx = null) {
  * y a qué % avisa (10 a 100). Son los mismos ajustes de Más → Ajustes (comun/ajustes.js). Si uno está mal, no guarda nada.
  */
 async function guardarLimites(usuarioId, { limiteJuegoSemana, limiteJuegoFinde, avisoJuegoPorcentaje }, tx = null) {
+  // El % del aviso ahora se cambia en Más → Alarmas (módulo avisos): si no viene, queda el que estaba.
   const entero = (v, min, max, nombre) => {
     const n = Number(v)
     if (!Number.isInteger(n) || n < min || n > max) throw datoInvalido(`${nombre}: tiene que ser un número entero de ${min} a ${max}.`)
@@ -220,8 +221,8 @@ async function guardarLimites(usuarioId, { limiteJuegoSemana, limiteJuegoFinde, 
   const cambios = {
     limiteJuegoSemana: entero(limiteJuegoSemana, 0, 1440, 'Lunes a viernes'),
     limiteJuegoFinde: entero(limiteJuegoFinde, 0, 1440, 'Sábado, domingo y feriados'),
-    avisoJuegoPorcentaje: entero(avisoJuegoPorcentaje, 10, 100, 'Avisarme al'),
   }
+  if (avisoJuegoPorcentaje !== undefined) cambios.avisoJuegoPorcentaje = entero(avisoJuegoPorcentaje, 10, 100, 'Avisarme al')
   await guardarAjustes(usuarioId, cambios, tx)
   await anotar(usuarioId, 'juego', 'limites', cambios, tx)
   return cambios

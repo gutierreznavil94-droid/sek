@@ -24,6 +24,11 @@ public class AlarmaReceptor extends BroadcastReceiver {
         JSONObject a = Alarmas.leer(c, id);
         Alarmas.prefs(c).edit().remove(id).apply();
         if (a == null) return;
+        // Modo «Notificación»: aviso normal, sin pantalla completa ni sonido de alarma.
+        if ("notificacion".equals(a.optString("modo"))) {
+            Alarmas.notificar(c, a);
+            return;
+        }
         Intent s = new Intent(c, AlarmaServicio.class);
         s.setAction(AlarmaServicio.SONAR);
         s.putExtra(AlarmaServicio.EXTRA_ALARMA, a.toString());

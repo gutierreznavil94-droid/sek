@@ -1,11 +1,17 @@
 package ar.sek.app;
 
 import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.BitmapFactory;
 import android.os.Build;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -106,6 +112,46 @@ final class Alarmas {
             JSONObject a = leer(c, id);
             if (a == null || a.optLong("instante") <= ahora) prefs(c).edit().remove(id).apply();
             else programar(c, a);
+        }
+    }
+
+    static final String CANAL_AVISOS = "sek-avisos";
+    static final String CANAL_AVISOS_QUIETO = "sek-avisos-sin-vibrar";
+
+    /**
+     * Modo «Notificación» (Más → Alarmas): el aviso normal de arriba, con el logo de SEK, título y frase.
+     * Respeta No molestar. Tocarla abre la app.
+     */
+    static void notificar(Context c, JSONObject a) {
+        boolean vibrar = a.optBoolean("vibrar", true);
+        String canal = vibrar ? CANAL_AVISOS : CANAL_AVISOS_QUIETO;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(canal) == null) {
+            NotificationChannel ch = new NotificationChannel(canal, vibrar ? "Avisos" : "Avisos sin vibrar", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Los avisos de SEK en modo Notificación (Más → Alarmas)");
+            ch.enableVibration(vibrar);
+            if (!vibrar) ch.setVibrationPattern(new long[] { 0 });
+            nm.createNotificationChannel(ch);
+        }
+        Intent abrir = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(c, idNumerico("abrir:" + a.optString("id")), abrir, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String cuerpo = a.optString("cuerpo");
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, canal)
+                .setSmallIcon(R.drawable.ic_stat_alarma)
+                .setLargeIcon(BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher))
+                .setContentTitle(a.optString("titulo", "SEK"))
+                .setContentText(cuerpo)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(cuerpo))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+        if (!vibrar) b.setVibrate(new long[] { 0 });
+        try {
+            NotificationManagerCompat.from(c).notify(idNumerico(a.optString("id")), b.build());
+        } catch (SecurityException e) {
+            // Sin permiso de notificaciones: no se puede avisar.
         }
     }
 
