@@ -1,7 +1,7 @@
 # Módulo entreno
 
 **Qué hace:** rutinas con bloques (ejercicio con series, calentamiento, temporizador, cronómetro de colgarse, rondas, casilla), ejercicios enlazados entre rutinas, el entreno en curso (series, descanso con 3·2·1 y sombra, relojes, peso de hoy, objetivo y sugerencia), XP extra por mejorar (récord +5, subir peso +10, tope 20), planes para empezar y las **series rápidas** (flexiones, dominadas) con cuota, extra y propuesta de subir.
-Pantallas (igual que la v0.88.27): `/entreno` (Mis rutinas: historial, rutinas, ideas, «Elegir cómo empezar»), `/entreno/historial` (entrenos pasados, solo lectura), `/entreno/rutina?id=` (editor con guardado automático, enlaces y gráfico de progreso), `/entreno/sesion` (entreno en curso a pantalla completa; tocar el pilar Entreno de Hoy lleva acá; mantenerlo apretado abre `/entreno`, que ya no está en Más), `/entreno/series` (contadores).
+Pantallas (igual que la v0.88.27): `/entreno` (Mis rutinas: historial, rutinas, ideas, «Elegir cómo empezar»), `/entreno/historial` (entrenos pasados, solo lectura), `/entreno/rutina?id=` (editor simple con estilo shinobi: contadores − +, ⓘ por campo, sombra opcional con casilla y barra de reparto, «Subís de peso al llegar a», «Más opciones» plegado; «+ Sumar» pregunta el tipo: Series y reps, Aguantar tiempo, Temporizador, Rondas o Casilla; guardado automático, enlaces y gráfico de progreso), `/entreno/sesion` (entreno en curso a pantalla completa; tocar el pilar Entreno de Hoy lleva acá; mantenerlo apretado abre `/entreno`, que ya no está en Más), `/entreno/series` (contadores).
 
 ## Lo que ofrece su ventanilla (`ventanilla/index.js`)
 
@@ -45,7 +45,7 @@ Todas aceptan `tx` opcional al final.
 - `calculo.js`: cuentas puras (descanso, relojes, marcas, récords, cuotas). De `src/services/entreno.ts` y `src/domain/cuotas.ts`.
 - `planes.js`: planes (Nay, Gimnasio A·B·C), rutina de ejemplo y series rápidas iniciales. De `src/data/planes.ts` y `semilla.ts`.
 - `ventanilla/`: `index.js` (la puerta), `rutinas.js`, `entrenos.js`, `series.js`, `ayuda.js`.
-- `pantallas/`: `entreno`, `historial`, `rutina`, `sesion`, `series` (.html + .js), con el estilo de `comun/v88.css`.
+- `pantallas/`: `entreno`, `historial`, `rutina`, `sesion`, `series` (.html + .js), con el estilo de `comun/v88.css`. `estilo.css`: el editor de rutina (trazo de pincel, vidrio oscuro, contadores, íconos kanji + emoji; `MODO_ICONO` en `rutina.js` elige 'ambos', 'kanji' o 'emoji').
 
 ## Qué módulos usa
 
@@ -61,5 +61,4 @@ Todas aceptan `tx` opcional al final.
 ## Pendiente
 
 - Gráfico de progresión de cada ejercicio y «Fuerza» en pantalla (la API ya está: `/api/entreno/ejercicios/:bloqueId`, `/api/entreno/fuerza`); va con **progreso**.
-- Editor de rutina: bloques plegables (con muchas rutinas queda largo) y textos aún más simples.
 - Alarmas/vibración del descanso con la pantalla apagada: va con **celular**.

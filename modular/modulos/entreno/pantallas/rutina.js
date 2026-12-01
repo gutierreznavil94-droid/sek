@@ -1,5 +1,6 @@
-// Editar una rutina, igual que la v0.88.27 (EditarRutina de Rutinas.tsx): nombre, días, duración y si está
-// activa; los bloques en orden, cada uno se abre para editarlo; sumar ejercicio, temporizador, rondas o casilla.
+// Editar una rutina: nombre, días, duración y si está activa; los bloques en orden, cada uno se abre para
+// editarlo con − y + (y un ⓘ por campo); «+ Sumar» pregunta el tipo: series y reps, aguantar tiempo,
+// temporizador, rondas o casilla. Estilo shinobi propio en estilo.css (trazo de pincel y vidrio oscuro).
 // Se guarda solo (PUT /api/entreno/rutinas/:id) y, si algo no se acepta, queda un borrador en este celu.
 // También: «¿Es el mismo ejercicio?», sumar un ejercicio a otras rutinas y ver su progreso.
 (function () {
@@ -21,9 +22,9 @@
 
   function descripcion(b) {
     if (b.tipo === 'ejercicio') return `${b.series} × ${b.reps}${b.repsExtra ? ` + ${b.repsExtra}${b.admiteAyuda ? ' ayuda' : ''}` : ''} · ${kg(b.peso)} · ${mmss(b.descanso || 0)}`
-    if (b.tipo === 'rondas') return b.rondas.map((x) => `${x.segundos} s`).join(' + ')
-    if (b.tipo === 'casilla') return 'casilla'
-    return `${b.segundos} s${b.peso ? ` · ${b.peso} kg` : ''}`
+    if (b.tipo === 'rondas') return b.rondas.map((x) => mmss(x.segundos || 0)).join(' + ')
+    if (b.tipo === 'casilla') return 'para tildar'
+    return `${b.tipo === 'temporizador' && b.modo === 'cronometro' ? 'objetivo ' : ''}${mmss(b.segundos || 0)}${b.peso ? ` · ${kg(b.peso)}` : ''}`
   }
 
   // ---------- Guardado automático ----------
@@ -50,36 +51,136 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) guardar() })
 
   // ---------- Pantalla ----------
-  const num = (etq, campo, valor, paso = 1) => `<div class="campo"><label>${etq}</label><input type="number" inputmode="decimal" step="${paso}" value="${valor ?? 0}" data-num="${campo}"></div>`
+  // Tipos como los ve la persona (en la base siguen siendo ejercicio, calentamiento, temporizador, rondas y casilla).
+  const TIPOS = {
+    reps: { kj: '力', em: '🏋️', t: 'Series y reps', d: 'Press, sentadillas, dominadas. Con peso y récords.' },
+    aguantar: { kj: '耐', em: '⏱️', t: 'Aguantar tiempo', d: 'Colgarse en barra, plancha. Cronómetro para arriba con objetivo.' },
+    tempo: { kj: '時', em: '⏳', t: 'Temporizador', d: 'Calentamiento, saltar soga. Cuenta regresiva.' },
+    rondas: { kj: '連', em: '🥊', t: 'Rondas', d: 'Kick boxing. Varias rondas con descanso entre medio.' },
+    casilla: { kj: '済', em: '✅', t: 'Casilla', d: 'Estirar. Algo para tildar, sin tiempo.' },
+  }
+  // Cómo se ven los íconos: 'ambos' (kanji a pincel + emoji chico), 'kanji' o 'emoji'.
+  const MODO_ICONO = 'ambos'
+  document.body.dataset.ico = MODO_ICONO
+  const claseDe = (b) => (b.tipo === 'ejercicio' ? 'reps' : b.tipo === 'rondas' ? 'rondas' : b.tipo === 'casilla' ? 'casilla' : b.tipo === 'temporizador' && b.modo === 'cronometro' ? 'aguantar' : 'tempo')
+  const icono = (k) => `<i class="ed-ico" aria-hidden="true"><span class="kj">${TIPOS[k].kj}</span><span class="em">${TIPOS[k].em}</span></i>`
+
+  // Campos con − y +. t = tiempo (se ve 1:30), kg = peso (0 = tu cuerpo).
+  const CAMPOS = {
+    series: { paso: 1, min: 1, max: 20 },
+    reps: { paso: 1, min: 1, max: 300 },
+    repsTope: { paso: 1, min: 1, max: 300 },
+    repsExtra: { paso: 1, min: 0, max: 100 },
+    peso: { paso: 2.5, min: 0, max: 500, kg: true },
+    descanso: { paso: 15, min: 0, max: 900, t: true },
+    sombra: { paso: 5, min: 0, max: 900, t: true },
+    segundos: { paso: 5, min: 1, max: 3600, t: true },
+    descansoDespues: { paso: 15, min: 0, max: 900, t: true },
+    descansoEntre: { paso: 15, min: 0, max: 900, t: true },
+  }
+  const AYUDA = {
+    series: 'Cuántas veces hacés el ejercicio en este entreno.',
+    reps: 'Las que hiciste la última vez en la serie 1 con este peso. Si las superás, es récord (+5 XP) y quedan las nuevas.',
+    peso: 'Kilos que usás. En 0 es solo tu cuerpo.',
+    descanso: 'Tiempo entre una serie y la siguiente.',
+    sombra: 'Al terminar una serie suena 3·2·1, hacés sombra (boxeo al aire) y el resto del descanso quedás quieto. Sale del mismo descanso, no lo alarga. En la última serie no hay sombra.',
+    repsTope: 'Cuando llegás a estas reps, toca subir el peso (+10 XP) y las reps arrancan de nuevo.',
+    grupo: 'Para ordenar: pecho, espalda, pierna… No cambia el entreno.',
+    repsExtra: 'Reps que sumás arriba de las de siempre en cada serie.',
+    nota: 'Un recordatorio que ves durante el entreno, por ejemplo «agarre ancho».',
+    objetivo: 'Cuánto querés aguantar. El cronómetro cuenta para arriba; si lo pasás, el objetivo sube 1 s solo y es récord.',
+    pesoColgado: 'Peso colgado del cinturón. En 0 es solo tu cuerpo.',
+    descansoDespues: 'Descanso quieto al soltar, antes de lo que sigue. Sin sombra.',
+    tiempo: 'Cuánto dura. Arranca con 3·2·1 y cuenta para abajo.',
+    descansoEntre: 'Descanso entre una ronda y la otra.',
+  }
+  const ayudas = new Set()
+  const masAbierto = new Set()
+  const sombraAntes = {}
+  const valor = (b, k) => (k === 'descansoDespues' || k === 'descansoEntre' ? b[k] ?? 60 : b[k] ?? 0)
+  const ver = (k, v) => (CAMPOS[k].t ? mmss(v) : CAMPOS[k].kg ? (v ? String(v).replace('.', ',') : 'Tu cuerpo') : String(v))
+  function leer(k, txt) {
+    const s = String(txt).trim().toLowerCase().replace(',', '.')
+    if (CAMPOS[k].kg && (!s || s.startsWith('tu'))) return 0
+    if (CAMPOS[k].t && s.includes(':')) { const [m, x] = s.split(':'); return Number(m) * 60 + Number(x || 0) }
+    return Number(s)
+  }
+  /** Pone un valor respetando los límites y lo que valida la rutina (tope ≥ reps, sombra < descanso). */
+  function fijar(b, k, v) {
+    const c = CAMPOS[k]
+    if (!Number.isFinite(v)) return
+    v = Math.min(c.max, Math.max(c.min, Math.round(v * 100) / 100))
+    if (k === 'sombra') v = Math.max(0, Math.min(v, (b.descanso || 0) - 5))
+    b[k] = v
+    if (k === 'descanso' && b.sombra > 0 && b.sombra > v - 5) b.sombra = Math.max(0, v - 5)
+    if (k === 'reps' && !(b.repsTope >= v)) b.repsTope = v
+    if (k === 'repsTope' && v < b.reps) b.repsTope = b.reps
+    if ((k === 'repsExtra' || (k === 'peso' && b.tipo !== 'ejercicio')) && !(v > 0)) b[k] = undefined
+  }
+  const info = (k) => `<button type="button" class="ed-info" data-info="${k}" aria-expanded="${ayudas.has(k)}" aria-label="Qué es">i</button>`
+  const filaAyuda = (ks) => ks.filter((k) => ayudas.has(k)).map((k) => `<p class="ed-ayuda">${AYUDA[k]}</p>`).join('')
+  const paso = (b, k) => `<div class="ed-paso"><button type="button" data-paso="${k}" data-d="-1" aria-label="Menos">−</button>
+    <span class="ed-valor"><input data-v="${k}" inputmode="decimal" value="${ver(k, valor(b, k))}" aria-label="${k}">${CAMPOS[k].kg && valor(b, k) ? '<small>kg</small>' : ''}</span>
+    <button type="button" data-paso="${k}" data-d="1" aria-label="Más">+</button></div>`
+  const contador = (b, k, etq, ay = k) => `<div class="ed-cont"><span class="ed-etq">${etq} ${info(ay)}</span>${paso(b, k)}</div>`
+  const texto = (b, k, etq, ay, ph = '') => `<div class="campo"><label>${etq}${ay ? ' ' + info(ay) : ''}</label>${ay ? filaAyuda([ay]) : ''}<input value="${esc(b[k] || '')}" data-txt="${k}" placeholder="${ph}"></div>`
+  const masOpciones = (b, resumen, cuerpo) => `<button type="button" class="ed-mas" data-mas-op aria-expanded="${masAbierto.has(b.id)}">${masAbierto.has(b.id) ? '▾' : '▸'} Más opciones <span>(${resumen})</span></button>
+    ${masAbierto.has(b.id) ? `<div class="col" style="gap: 10px;">${cuerpo}</div>` : ''}`
+
+  function bloqueSombra(b) {
+    const s = b.sombra || 0
+    const prep = s > 0 && b.descanso - s >= 3 ? 3 : 0
+    const resto = (b.descanso || 0) - s - prep
+    const pc = (x) => `${((x / Math.max(1, b.descanso)) * 100).toFixed(1)}%`
+    return `<div class="ed-sombra">
+      <label class="ed-chk"><input type="checkbox" data-sombra ${s > 0 ? 'checked' : ''}><span>Hacer sombra en el descanso</span>${info('sombra')}</label>
+      ${filaAyuda(['sombra'])}
+      ${s > 0 ? `<div class="ed-fila"><span class="texto-2 chico">Cuánto tiempo</span>${paso(b, 'sombra')}</div>
+        <div class="ed-reparto" aria-label="Cómo se reparte el descanso">${prep ? `<span class="prep" style="width:${pc(prep)}"></span>` : ''}<span class="somb" style="width:${pc(s)}">Sombra ${mmss(s)}</span>${resto > 0 ? `<span class="desc" style="width:${pc(resto)}">Descansá ${mmss(resto)}</span>` : ''}</div>
+        <p class="ed-leyenda">Total ${mmss(b.descanso)}: 3·2·1, ${mmss(s)} de sombra y ${mmss(Math.max(0, resto))} quieto. En la última serie no hay sombra.</p>`
+        : `<p class="ed-leyenda">Sin sombra: ${b.descanso ? `los ${mmss(b.descanso)} son de descanso quieto` : 'no hay descanso'}.</p>`}
+    </div>`
+  }
+
   function editor(b) {
     const enlazadas = detalle.enlaces[b.id] || []
-    let h = `<div class="col" style="gap: 8px; margin-top: 6px;">
+    const tipo = claseDe(b)
+    let h = `<div class="col ed-cuerpo" style="gap: 10px; margin-top: 6px;">
       <div class="campo"><label>Nombre</label><input value="${esc(b.nombre)}" data-txt="nombre"></div>
       ${enlazadas.length ? `<p class="enlace-aviso">🔗 Es el mismo ejercicio que en ${esc(enlazadas.join(', '))}: lo que cambies o mejores acá se actualiza allá también.</p>` : ''}`
-    if (b.tipo === 'ejercicio') {
-      h += `<div class="rejilla-2">
-          <div class="campo"><label>Grupo</label><input value="${esc(b.grupo || '')}" data-txt="grupo"></div>
-          ${num('Series', 'series', b.series)}${num('Reps actuales', 'reps', b.reps)}${num(b.admiteAyuda ? 'Con ayuda (+)' : 'Extra (+)', 'repsExtra', b.repsExtra)}
-          ${num('Reps tope', 'repsTope', b.repsTope)}${num('Peso (kg, 0 = corporal)', 'peso', b.peso, 0.5)}${num('Descanso (s)', 'descanso', b.descanso, 15)}${num('Sombra (s)', 'sombra', b.sombra, 5)}
-        </div>
-        <div class="campo"><label>Nota</label><input value="${esc(b.nota || '')}" data-txt="nota"></div>
-        <label class="fila" style="gap: 8px;"><input type="checkbox" data-chk="admiteAyuda" ${b.admiteAyuda ? 'checked' : ''}><span>Admite reps con ayuda <span class="texto-3 chico">(se anotan aparte: «8 +3 ayuda»; no cuentan para récord ni para subir peso, sí para el volumen)</span></span></label>
-        <p class="ayuda"><b>Reps actuales</b>: las que hiciste la vez pasada en la serie 1 con ${kg(b.peso)}${b.tramoDesde ? ` (desde el ${b.tramoDesde.slice(8)}/${b.tramoDesde.slice(5, 7)})` : ''}; cada vez que las superás es récord y quedan las nuevas. Al llegar a ${b.repsTope}, subís el peso: ahí empieza un tramo nuevo y la primera sesión fija las reps actuales.</p>`
+    if (tipo === 'reps') {
+      h += `<div class="ed-grilla">${contador(b, 'series', 'Series')}${contador(b, 'reps', 'Reps')}${filaAyuda(['series', 'reps'])}
+          ${contador(b, 'peso', 'Peso')}${contador(b, 'descanso', 'Descanso')}${filaAyuda(['peso', 'descanso'])}</div>
+        ${bloqueSombra(b)}
+        <div class="ed-sube"><span>Subís de peso al llegar a</span>${info('repsTope')}${paso(b, 'repsTope')}</div>${filaAyuda(['repsTope'])}
+        ${masOpciones(b, 'grupo, reps de más, nota', `${texto(b, 'grupo', 'Grupo', 'grupo', 'Pecho, espalda, pierna…')}
+          <div class="ed-grilla">${contador(b, 'repsExtra', b.admiteAyuda ? 'Con ayuda (+)' : 'Reps de más', 'repsExtra')}${filaAyuda(['repsExtra'])}</div>
+          ${texto(b, 'nota', 'Nota', 'nota', 'Ej.: agarre ancho')}
+          <label class="ed-chk"><input type="checkbox" data-chk="admiteAyuda" ${b.admiteAyuda ? 'checked' : ''}><span>Admite reps con ayuda <span class="texto-3 chico">(se anotan aparte y no cuentan para récord ni para subir peso)</span></span></label>`)}`
     }
-    if (b.tipo === 'calentamiento' || b.tipo === 'temporizador') {
-      const crono = b.tipo === 'temporizador' && b.modo === 'cronometro'
-      h += `<div class="rejilla-2">${num(crono ? 'Objetivo (s) · sube 1 s solo al superarlo' : 'Segundos', 'segundos', b.segundos, crono ? 1 : 5)}${num('Peso (kg)', 'peso', b.peso, 0.5)}
-        ${crono ? num('Descanso después, sin sombra (s)', 'descansoDespues', b.descansoDespues ?? 60, 15) : ''}
-        ${b.tipo === 'temporizador' ? `<div class="campo"><label>Tipo</label><button type="button" class="boton" data-modo>${crono ? 'Cronómetro (cuenta para arriba)' : 'Cuenta regresiva'}</button></div>` : ''}</div>`
+    if (tipo === 'aguantar') {
+      h += `<div class="ed-grilla uno">${contador(b, 'segundos', 'Objetivo', 'objetivo')}${filaAyuda(['objetivo'])}
+          ${contador(b, 'peso', 'Peso', 'pesoColgado')}${filaAyuda(['pesoColgado'])}
+          ${contador(b, 'descansoDespues', 'Descanso')}${filaAyuda(['descansoDespues'])}</div>
+        ${masOpciones(b, 'nota', `${texto(b, 'nota', 'Nota', 'nota', 'Ej.: agarre ancho')}
+          <button type="button" class="boton suave" data-modo>Pasarlo a temporizador (cuenta regresiva)</button>`)}`
     }
-    if (b.tipo === 'rondas') {
-      h += b.rondas.map((x, i) => `<div class="rejilla-2"><div class="campo"><label>Ronda ${i + 1} (s)</label><input type="number" inputmode="decimal" step="5" value="${x.segundos}" data-ronda="${i}" data-r="segundos"></div>
-        <div class="campo"><label>Texto</label><input value="${esc(x.texto)}" data-ronda="${i}" data-r="texto"></div></div>`).join('')
-      h += `<div class="rejilla-2">${num('Descanso entre rondas (s)', 'descansoEntre', b.descansoEntre ?? 60, 15)}
-        <div class="campo"><label>Rondas</label><div class="fila" style="gap: 6px;"><button type="button" class="boton chico" data-mas-ronda>+ ronda</button><button type="button" class="boton chico" data-menos-ronda ${b.rondas.length <= 1 ? 'disabled' : ''}>− ronda</button></div></div></div>`
+    if (tipo === 'tempo') {
+      h += `<div class="ed-grilla uno">${contador(b, 'segundos', 'Tiempo', 'tiempo')}${filaAyuda(['tiempo'])}${contador(b, 'peso', 'Peso')}${filaAyuda(['peso'])}</div>
+        ${masOpciones(b, 'nota', `${texto(b, 'nota', 'Nota', 'nota', 'Ej.: suave, sin saltar')}
+          ${b.tipo === 'temporizador' ? '<button type="button" class="boton suave" data-modo>Pasarlo a aguantar tiempo (cronómetro para arriba)</button>' : ''}`)}`
     }
+    if (tipo === 'rondas') {
+      const total = b.rondas.reduce((t, x) => t + (Number(x.segundos) || 0), 0) + valor(b, 'descansoEntre') * (b.rondas.length - 1)
+      h += b.rondas.map((x, i) => `<div class="ed-ronda"><span class="texto-3 chico">${i + 1}</span><input value="${esc(x.texto)}" data-ronda="${i}" data-r="texto" aria-label="Nombre de la ronda ${i + 1}">
+          <div class="ed-paso chico"><button type="button" data-ronda-paso="${i}" data-d="-1" aria-label="Menos">−</button><span class="ed-valor"><input data-ronda="${i}" data-r="segundos" inputmode="decimal" value="${mmss(x.segundos || 0)}" aria-label="Tiempo de la ronda ${i + 1}"></span><button type="button" data-ronda-paso="${i}" data-d="1" aria-label="Más">+</button></div></div>`).join('')
+      h += `<div class="botonera"><button type="button" class="boton chico" data-mas-ronda>+ Ronda</button><button type="button" class="boton chico" data-menos-ronda ${b.rondas.length <= 1 ? 'disabled' : ''}>− Ronda</button></div>
+        <div class="ed-grilla uno">${contador(b, 'descansoEntre', 'Descanso')}${filaAyuda(['descansoEntre'])}</div>
+        <p class="ed-leyenda">Total: ${mmss(total)} (${b.rondas.length} ${b.rondas.length === 1 ? 'ronda' : 'rondas'}${b.rondas.length > 1 ? ` + ${b.rondas.length - 1} ${b.rondas.length === 2 ? 'descanso' : 'descansos'}` : ''}).</p>`
+    }
+    if (tipo === 'casilla') h += '<p class="ed-leyenda">En el entreno aparece para tildar cuando lo hacés. Sin números.</p>'
     const sumar = (b.tipo === 'ejercicio' || b.tipo === 'temporizador') && detalle.otras.some((o) => !(detalle.enlaces[b.id] || []).includes(o.nombre))
-    h += `<div class="botonera">${b.tipo === 'ejercicio' ? '<button type="button" class="boton" data-grafico>Ver progreso</button>' : ''}${sumar ? '<button type="button" class="boton" data-sumar>🔗 Sumar a otra rutina</button>' : ''}
+    h += `<div class="botonera">${b.tipo === 'ejercicio' ? '<button type="button" class="boton" data-grafico>📈 Ver progreso</button>' : ''}${sumar ? '<button type="button" class="boton" data-sumar>🔗 Sumar a otra rutina</button>' : ''}
       <button type="button" class="boton peligro" data-quitar>${enlazadas.length ? 'Quitar de esta rutina' : 'Quitar'}</button></div></div>`
     return h
   }
@@ -97,14 +198,11 @@
       <div id="preguntas" class="col" style="gap: 8px;"></div>
       <span class="seccion-titulo">Bloques en orden</span>
       <div class="col" style="gap: 8px;" id="bloques">${r.bloques.map((b, i) => `<div class="tarjeta compacta bloque-ed ${esc(b.tipo)}" data-id="${esc(b.id)}">
-          <div class="fila"><button type="button" class="crece bloque-ed-cab" data-abrir><span class="texto-3 mono chico">${i + 1}</span> <b>${esc(b.nombre)}</b><span class="texto-3 chico"> · ${esc(descripcion(b))}</span><span class="enlace-chip" data-chip hidden></span></button>
+          <div class="fila"><button type="button" class="crece bloque-ed-cab" data-abrir><span class="texto-3 mono chico">${i + 1}</span> ${icono(claseDe(b))}<b>${esc(b.nombre)}</b><span class="texto-3 chico"> · ${esc(descripcion(b))}</span><span class="enlace-chip" data-chip hidden></span></button>
             <button type="button" class="boton chico suave" aria-label="Subir" data-mover="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
             <button type="button" class="boton chico suave" aria-label="Bajar" data-mover="1" ${i === r.bloques.length - 1 ? 'disabled' : ''}>↓</button></div>
           ${abierto === b.id ? editor(b) : ''}</div>`).join('') || '<p class="vacio">Sumá ejercicios y demás con los botones de abajo.</p>'}</div>
-      <div class="rejilla-2">
-        <button type="button" class="boton" data-nuevo="ejercicio">+ Ejercicio</button><button type="button" class="boton" data-nuevo="temporizador">+ Temporizador</button>
-        <button type="button" class="boton" data-nuevo="rondas">+ Rondas</button><button type="button" class="boton" data-nuevo="casilla">+ Casilla</button>
-      </div>
+      <button type="button" class="boton ancho" id="sumar-bloque">+ Sumar</button>
       <p class="ayuda">Los cambios valen desde el próximo entreno.${enCurso ? ' Tenés esta rutina en curso: si la cambiás ahora, el entreno de hoy ya toma los cambios.' : ''}</p>
       <p class="guardado-auto listo" role="status" id="guardado">✓ Se guarda solo</p>
       <button type="button" class="boton suave ancho" id="borrar">Borrar rutina</button>`
@@ -135,8 +233,10 @@
     caja.querySelectorAll('[data-no]').forEach((b) => { b.onclick = responder(detalle.preguntas[Number(b.dataset.no)], false) })
   }
 
-  function nuevoBloque(tipo) {
+  function nuevoBloque(clase) {
+    const tipo = clase === 'reps' ? 'ejercicio' : clase === 'aguantar' || clase === 'tempo' ? 'temporizador' : clase
     const nid = (tipo === 'ejercicio' ? 'ej-' : 'bl-') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
+    if (clase === 'aguantar') return { id: nid, tipo, nombre: 'Aguantar', segundos: 30, modo: 'cronometro', descansoDespues: 60 }
     if (tipo === 'ejercicio') return { id: nid, tipo, nombre: 'Nuevo ejercicio', series: 2, reps: 8, repsTope: 12, peso: 0, descanso: 90, sombra: 30 }
     if (tipo === 'rondas') return { id: nid, tipo, nombre: 'Rondas', rondas: [{ segundos: 60, texto: 'Ronda 1' }, { segundos: 60, texto: 'Ronda 2' }], descansoEntre: 60 }
     if (tipo === 'casilla') return { id: nid, tipo, nombre: 'Nueva casilla' }
@@ -156,16 +256,20 @@
         programar()
       }
     })
-    document.querySelectorAll('[data-nuevo]').forEach((btn) => {
-      btn.onclick = () => {
-        const nb = nuevoBloque(btn.dataset.nuevo)
-        // Los ejercicios van antes del kick boxing; lo demás, al final (antes de estirar).
-        const k = nb.tipo === 'ejercicio' ? r.bloques.findIndex((b) => b.tipo === 'rondas') : r.bloques.findIndex((b) => b.tipo === 'casilla')
-        r.bloques.splice(k >= 0 ? k : r.bloques.length, 0, nb)
-        abierto = nb.id
-        pintar(); programar(true)
-      }
-    })
+    // «+ Sumar»: primero se elige qué es.
+    $('#sumar-bloque').onclick = () => {
+      const h = hoja('¿Qué querés sumar?', `<div class="col" style="gap: 8px;">${Object.keys(TIPOS).map((k) => `<button type="button" class="ed-tipo" data-tipo="${k}">${icono(k)}<span><b>${TIPOS[k].t}</b><small>${TIPOS[k].d}</small></span></button>`).join('')}</div>`)
+      h.el.querySelectorAll('[data-tipo]').forEach((btn) => {
+        btn.onclick = () => {
+          const nb = nuevoBloque(btn.dataset.tipo)
+          // Los ejercicios van antes del kick boxing; lo demás, al final (antes de estirar).
+          const k = nb.tipo === 'ejercicio' ? r.bloques.findIndex((b) => b.tipo === 'rondas') : nb.tipo === 'casilla' ? -1 : r.bloques.findIndex((b) => b.tipo === 'casilla')
+          r.bloques.splice(k >= 0 ? k : r.bloques.length, 0, nb)
+          abierto = nb.id
+          h.cerrar(); pintar(); programar(true)
+        }
+      })
+    }
     $('#borrar').onclick = () => confirmar('¿Borrar esta rutina?', `«${r.nombre}» deja de aparecer en tus rutinas y en el entreno. Los entrenos que ya hiciste con ella quedan guardados en el historial, con sus récords.`, 'Sí, borrar', async () => {
       clearTimeout(timer)
       const x = await api('/api/entreno/rutinas/' + idUrl, undefined, 'DELETE')
@@ -182,17 +286,38 @@
       })
       if (abierto !== b.id) return
       el.querySelectorAll('[data-txt]').forEach((x) => { x.oninput = () => { b[x.dataset.txt] = x.value || (x.dataset.txt === 'nombre' ? '' : undefined); programar() } })
-      el.querySelectorAll('[data-num]').forEach((x) => {
-        x.oninput = () => {
-          const k = x.dataset.num, v = Number(x.value)
-          b[k] = (k === 'repsExtra' || (k === 'peso' && b.tipo !== 'ejercicio')) ? (v > 0 ? v : undefined) : v
-          programar()
+      // − y +, o tocar el número y escribirlo (1:30, 12,5…)
+      el.querySelectorAll('[data-paso]').forEach((x) => {
+        x.onclick = () => { const k = x.dataset.paso; fijar(b, k, valor(b, k) + Number(x.dataset.d) * CAMPOS[k].paso); pintar(); programar() }
+      })
+      el.querySelectorAll('[data-v]').forEach((x) => {
+        x.onfocus = () => x.select()
+        x.onchange = () => { fijar(b, x.dataset.v, leer(x.dataset.v, x.value)); pintar(); programar() }
+        x.onkeydown = (e) => { if (e.key === 'Enter') x.blur() }
+      })
+      el.querySelectorAll('[data-info]').forEach((x) => { x.onclick = (e) => { e.preventDefault(); const k = x.dataset.info; if (!ayudas.delete(k)) ayudas.add(k); pintar() } })
+      if (el.querySelector('[data-mas-op]')) el.querySelector('[data-mas-op]').onclick = () => { if (!masAbierto.delete(b.id)) masAbierto.add(b.id); pintar() }
+      if (el.querySelector('[data-sombra]')) {
+        el.querySelector('[data-sombra]').onchange = (e) => {
+          if (e.target.checked) {
+            if (!(b.descanso >= 15)) b.descanso = 90
+            b.sombra = Math.min(sombraAntes[b.id] || 30, b.descanso - 5)
+          } else { sombraAntes[b.id] = b.sombra; b.sombra = 0 }
+          pintar(); programar()
         }
+      }
+      el.querySelectorAll('[data-ronda-paso]').forEach((x) => {
+        x.onclick = () => { const ro = b.rondas[Number(x.dataset.rondaPaso)]; ro.segundos = Math.max(5, Math.min(3600, (Number(ro.segundos) || 0) + Number(x.dataset.d) * 15)); pintar(); programar() }
       })
       el.querySelectorAll('[data-chk]').forEach((x) => { x.onchange = () => { b[x.dataset.chk] = x.checked || undefined; programar(); pintar() } })
-      el.querySelectorAll('[data-r]').forEach((x) => { x.oninput = () => { const k = Number(x.dataset.ronda); b.rondas[k][x.dataset.r] = x.dataset.r === 'segundos' ? Number(x.value) : x.value; programar() } })
+      el.querySelectorAll('[data-r="texto"]').forEach((x) => { x.oninput = () => { b.rondas[Number(x.dataset.ronda)].texto = x.value; programar() } })
+      el.querySelectorAll('[data-r="segundos"]').forEach((x) => {
+        x.onfocus = () => x.select()
+        x.onkeydown = (e) => { if (e.key === 'Enter') x.blur() }
+        x.onchange = () => { const v = leer('segundos', x.value); if (Number.isFinite(v) && v > 0) b.rondas[Number(x.dataset.ronda)].segundos = Math.min(3600, Math.round(v)); pintar(); programar() }
+      })
       const q = (s) => el.querySelector(s)
-      if (q('[data-modo]')) q('[data-modo]').onclick = () => { b.modo = b.modo === 'cronometro' ? 'cuenta' : 'cronometro'; pintar(); programar(true) }
+      if (q('[data-modo]')) q('[data-modo]').onclick = () => { b.modo = b.modo === 'cronometro' ? 'cuenta' : 'cronometro'; if (b.modo === 'cronometro' && b.descansoDespues == null) b.descansoDespues = 60; pintar(); programar(true) }
       if (q('[data-mas-ronda]')) q('[data-mas-ronda]').onclick = () => { b.rondas.push({ segundos: 60, texto: `Ronda ${b.rondas.length + 1}` }); pintar(); programar(true) }
       if (q('[data-menos-ronda]')) q('[data-menos-ronda]').onclick = () => { b.rondas.pop(); pintar(); programar(true) }
       q('[data-quitar]').onclick = () => { r.bloques.splice(i, 1); abierto = null; pintar(); programar(true) }
