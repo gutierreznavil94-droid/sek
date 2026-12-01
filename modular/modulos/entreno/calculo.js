@@ -29,6 +29,21 @@ const PAUSA_MAXIMA_S = 15 * 60
 
 const TIPOS_BLOQUE = ['ejercicio', 'calentamiento', 'temporizador', 'rondas', 'casilla']
 
+/** Grupos musculares con los que arranca la lista (la persona suma los suyos). */
+const GRUPOS_BASE = ['Bíceps', 'Espalda', 'Pecho', 'Tríceps', 'Hombros', 'Abdomen', 'Pierna']
+
+/** Grupos base + los que la persona ya usa en sus rutinas, sin repetir («Hombro» = «Hombros»). */
+function gruposMusculares(usados) {
+  const clave = (g) => nombreComparable(g).replace(/s$/, '')
+  const lista = [...GRUPOS_BASE]
+  const vistos = new Set(lista.map(clave))
+  for (const g of usados || []) {
+    const n = String(g || '').trim()
+    if (n && !vistos.has(clave(n))) { vistos.add(clave(n)); lista.push(n) }
+  }
+  return lista
+}
+
 // ---------- Rutinas ----------
 
 /** Nombre para comparar: sin mayúsculas, tildes ni espacios de más. */
@@ -359,6 +374,7 @@ function propuestaPara(c) {
 }
 
 module.exports = {
+  GRUPOS_BASE, gruposMusculares,
   XP_RECORD, XP_SUBIR_PESO, TOPE_XP_EXTRA, PREPARAR_SOMBRA_S, AVISO_FIN_DESCANSO_S, TOPE_SEGUNDOS_SERIE, PREPARACION_S, DESCUENTO_S, PAUSA_MAXIMA_S, TIPOS_BLOQUE,
   nombreComparable, erroresRutina, lugarEnRutina, ordenLunes,
   fasesDescanso, faseActual, duracionSerie, tramosRondas, rondaActual,

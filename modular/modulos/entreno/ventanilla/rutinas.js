@@ -238,7 +238,14 @@ async function aplicarEleccion(usuarioId, eleccion, { reemplazar = false, diasPi
   }, tx)
 }
 
+/** Grupos musculares para elegir: los de base y los que ya usa en alguna rutina. */
+async function gruposMusculares(usuarioId, tx = null) {
+  const todas = await listarRutinas(usuarioId, { inactivas: true }, tx)
+  return calculo.gruposMusculares(todas.flatMap((r) => r.bloques.map((b) => b.grupo)))
+}
+
 module.exports = {
+  gruposMusculares,
   listarRutinas, obtenerRutina, guardarRutina, crearRutina, borrarRutina, ordenarRutinas, ponerRutina,
   rutinasConBloque, mismoNombreEnOtraRutina, sumarBloqueARutinas, responderEsElMismo,
   diasDeRutinas, rutinaDelDia, aplicarEleccion,

@@ -129,5 +129,5 @@ async function detalleRutina(usuarioId, rutina) {
       if (m) preguntas.push({ bloqueId: b.id, nombre: b.nombre, otraRutina: m.rutina.nombre, otroBloqueId: m.bloque.id })
     }
   }
-  return { rutina, otras: todas.filter((r) => r.id !== rutina.id).map((r) => ({ id: r.id, nombre: r.nombre })), enlaces, preguntas }
+  return { rutina, otras: todas.filter((r) => r.id !== rutina.id).map((r) => ({ id: r.id, nombre: r.nombre })), enlaces, preguntas, grupos: await v.gruposMusculares(usuarioId) }
 }

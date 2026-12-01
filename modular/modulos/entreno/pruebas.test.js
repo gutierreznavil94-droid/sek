@@ -45,6 +45,12 @@ test('cálculo: descanso con 3·2·1 y sombra; la última serie es para acomodar
   assert.equal(calculo.faseActual(d, 91000), null)
 })
 
+test('cálculo: grupos musculares base + los propios, sin repetir', () => {
+  assert.deepEqual(calculo.gruposMusculares([]), ['Bíceps', 'Espalda', 'Pecho', 'Tríceps', 'Hombros', 'Abdomen', 'Pierna'])
+  const g = calculo.gruposMusculares(['Hombro', 'pecho', 'Gemelos', '', undefined, 'gemelos', 'Antebrazo'])
+  assert.deepEqual(g.slice(7), ['Gemelos', 'Antebrazo'])
+})
+
 test('cálculo: objetivo de la serie y sugerencia de subir peso', () => {
   const b = { reps: 8, repsTope: 12, peso: 50 }
   const ultima = [{ n: 1, reps: 8, peso: 50 }, { n: 2, reps: 6, peso: 50 }]

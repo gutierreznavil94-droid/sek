@@ -110,3 +110,63 @@ body[data-ico="ambos"] .ed-ico .em { font-size: 0.7em; opacity: 0.85; align-self
 .ed-acciones { display: flex; gap: 6px; }
 .ed-acciones .boton { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-mas { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 0.30 · Ejercicio abierto más corto */
+.ed-nombre { width: 100%; background: var(--fondo); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; min-height: 40px; color: var(--texto); font-weight: 600; }
+.ed-enlace { margin: 0; font-size: 0.8rem; color: var(--texto-2); }
+.ed-grilla { gap: 6px; }
+.ed-cont { gap: 2px; padding: 5px 6px 6px; }
+.ed-etq { font-size: 0.78rem; gap: 4px; }
+.ed-info { width: 18px; height: 18px; font-size: 10px; }
+.ed-grilla:not(.uno) .ed-paso > button { width: 32px; height: 32px; }
+.ed-grilla:not(.uno) .ed-valor input { font-size: 1.1rem; padding: 0; }
+.ed-sombra { gap: 6px; padding: 5px 8px; }
+.ed-sombra .ed-fila { justify-content: flex-start; min-height: 34px; }
+.ed-sombra .ed-paso { margin-left: auto; gap: 6px; }
+.ed-sombra .ed-paso > button { width: 30px; height: 30px; font-size: 1rem; }
+.ed-sombra .ed-valor { flex: none; width: 3em; }
+.ed-sombra .ed-valor input { font-size: 1rem; }
+.ed-reparto { height: 16px; font-size: 0.65rem; }
+.ed-sube { padding: 4px 8px; gap: 6px; font-size: 0.85rem; min-height: 40px; }
+.ed-sube .ed-paso { margin-left: auto; }
+.ed-sube .ed-paso > button { width: 30px; height: 30px; font-size: 1rem; }
+.ed-sube .ed-valor { flex: none; width: 2.4em; }
+.ed-mas { padding: 7px 10px; }
+.ed-orow { min-height: 38px; padding: 3px 8px; }
+
+/* ---------- Hoja aparte del ejercicio y grupo muscular ---------- */
+.hoja.hoja-ed { max-height: 88vh; overflow-y: auto; }
+.hoja.hoja-ed .hoja-cuerpo { gap: 8px; }
+.hoja.hoja-ed .ed-cuerpo { margin-top: 0 !important; }
+.ed-grupo { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; background: rgba(5, 5, 5, 0.45); border: 1px solid rgba(var(--papel-rgb, 236, 230, 220), 0.1); border-radius: 4px 12px 7px 4px / 4px 7px 12px 4px; }
+.ed-grupos { display: flex; flex-wrap: wrap; gap: 5px; }
+.ed-grupos .ed-chip { padding: 5px 9px; }
+.ed-chip.otro { border-style: dashed; color: var(--texto-3); }
+.ed-grupo-nuevo { width: 8.5em; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; border: 1px solid var(--papel, #EDECEA); background: transparent; color: var(--texto); }
+/* Más compacto adentro de la hoja */
+.hoja.hoja-ed .hoja-titulo { margin-bottom: 8px; padding-bottom: 4px; }
+.hoja.hoja-ed .hoja-titulo h2 { font-size: 1.15rem; }
+.hoja.hoja-ed .ed-cuerpo { gap: 5px !important; }
+.hoja.hoja-ed .ed-nombre { min-height: 34px; padding: 5px 10px; }
+.hoja.hoja-ed .ed-grupo { flex-direction: row; align-items: flex-start; gap: 8px; padding: 5px 6px; }
+.hoja.hoja-ed .ed-grupo > .ed-etq { flex: none; width: 3.6em; line-height: 1.15; padding-top: 3px; white-space: normal; }
+.hoja.hoja-ed .ed-grupos { gap: 4px; }
+.hoja.hoja-ed .ed-grupos .ed-chip { font-size: 0.72rem; padding: 3px 8px; }
+.hoja.hoja-ed .ed-cont { padding: 4px 6px 5px; }
+.hoja.hoja-ed .ed-grilla { gap: 5px; }
+.hoja.hoja-ed .ed-grilla:not(.uno) .ed-paso > button { width: 30px; height: 30px; }
+.hoja.hoja-ed .ed-sombra { padding: 4px 8px; gap: 4px; }
+.hoja.hoja-ed .ed-sombra .ed-fila { min-height: 30px; }
+.hoja.hoja-ed .ed-sombra .ed-paso > button, .hoja.hoja-ed .ed-sube .ed-paso > button { width: 28px; height: 28px; }
+.hoja.hoja-ed .ed-sube { min-height: 34px; padding: 3px 8px; }
+.hoja.hoja-ed .ed-mas { padding: 5px 10px; font-size: 0.85rem; }
+.hoja.hoja-ed .ed-acciones .boton { min-height: 34px; padding-block: 4px; font-size: 0.85rem; }
+.ed-grupo.elegido { flex-direction: row; align-items: center; gap: 8px; }
+.hoja.hoja-ed .ed-grupo.elegido > .ed-etq { padding-top: 0; }
+.ed-grupo-titulo { flex: 1; min-width: 0; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.02em; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hoja.hoja-ed .ed-grupo.elegido { align-items: center; }
+/* La lluvia sigue cayendo con la hoja abierta: pasa por encima de la hoja (sin tomar toques), más suave. */
+:root:has(.hoja-ed) .lluvia-fondo { z-index: 120; opacity: 0.55; }
+:root:has(.hoja-ed) .lluvia-frente { z-index: 121; }
+.fondo-modal:has(.hoja-ed) { background: rgba(0, 0, 0, 0.4); }
+:root:not([data-tema-propio]) .hoja.hoja-ed { background: #121110; }

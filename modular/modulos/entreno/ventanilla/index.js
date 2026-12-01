@@ -88,6 +88,7 @@ async function exportar(usuarioId, tx = null) {
 module.exports = {
   // Rutinas
   listarRutinas: rutinas.listarRutinas,
+  gruposMusculares: rutinas.gruposMusculares,
   obtenerRutina: rutinas.obtenerRutina,
   guardarRutina: rutinas.guardarRutina,
   crearRutina: rutinas.crearRutina,

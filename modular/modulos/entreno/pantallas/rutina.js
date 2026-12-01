@@ -16,7 +16,9 @@
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   let rutina = null
   let detalle = { otras: [], enlaces: {}, preguntas: [] }
-  let abierto = null
+  let hojaEd = null // el ejercicio abierto en su hoja: { id, h }
+  let grupoNuevo = false // «+ Otro» abierto en la fila de Grupo
+  let cambiandoGrupo = false // con grupo elegido se ve solo ese; «Cambiar» muestra los demás
   let timer = null
   let enCurso = false
 
@@ -83,7 +85,7 @@
     reps: 'Las que hiciste la última vez en la serie 1 con este peso. Si las superás, es récord (+5 XP) y quedan las nuevas.',
     peso: 'Kilos que usás. En 0 es solo tu cuerpo.',
     descanso: 'Tiempo entre una serie y la siguiente.',
-    sombra: 'Al terminar una serie suena 3·2·1, hacés sombra (boxeo al aire) y el resto del descanso quedás quieto. Sale del mismo descanso, no lo alarga. En la última serie no hay sombra.',
+    sombra: 'Tildala para hacer sombra (boxeo al aire) en el descanso: suena 3·2·1, hacés la sombra y el resto quedás quieto. Sale del mismo descanso, no lo alarga. En la última serie no hay.',
     repsTope: 'Cuando llegás a estas reps, toca subir el peso (+10 XP) y las reps arrancan de nuevo.',
     grupo: 'Para ordenar: pecho, espalda, pierna… No cambia el entreno.',
     repsExtra: 'Reps que sumás arriba de las de siempre en cada serie.',
@@ -95,12 +97,11 @@
     tiempo: 'Cuánto dura. Arranca con 3·2·1 y cuenta para abajo.',
     descansoEntre: 'Descanso entre una ronda y la otra.',
   }
-  const GRUPOS = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Brazos', 'Abdomen']
   const ayudas = new Set()
   const masAbierto = new Set()
   const sombraAntes = {}
   const valor = (b, k) => (k === 'descansoDespues' || k === 'descansoEntre' ? b[k] ?? 60 : b[k] ?? 0)
-  const ver = (k, v) => (CAMPOS[k].t ? mmss(v) : CAMPOS[k].kg ? (v ? String(v).replace('.', ',') : 'Tu cuerpo') : String(v))
+  const ver = (k, v) => (CAMPOS[k].t ? mmss(v) : CAMPOS[k].kg ? (v ? String(v).replace('.', ',') : 'Cuerpo') : String(v))
   function leer(k, txt) {
     const s = String(txt).trim().toLowerCase().replace(',', '.')
     if (CAMPOS[k].kg && (!s || s.startsWith('tu'))) return 0
@@ -135,28 +136,31 @@
     const resto = (b.descanso || 0) - s - prep
     const pc = (x) => `${((x / Math.max(1, b.descanso)) * 100).toFixed(1)}%`
     return `<div class="ed-sombra">
-      <label class="ed-chk"><input type="checkbox" data-sombra ${s > 0 ? 'checked' : ''}><span>Hacer sombra en el descanso</span>${info('sombra')}</label>
+      <div class="ed-fila"><label class="ed-chk"><input type="checkbox" data-sombra ${s > 0 ? 'checked' : ''}><span>Sombra</span></label>${info('sombra')}${s > 0 ? paso(b, 'sombra') : '<span class="ed-leyenda" style="margin-left:auto">descanso quieto</span>'}</div>
       ${filaAyuda(['sombra'])}
-      ${s > 0 ? `<div class="ed-fila"><span class="texto-2 chico">Cuánto tiempo</span>${paso(b, 'sombra')}</div>
-        <div class="ed-reparto" aria-label="Cómo se reparte el descanso">${prep ? `<span class="prep" style="width:${pc(prep)}"></span>` : ''}<span class="somb" style="width:${pc(s)}">Sombra ${mmss(s)}</span>${resto > 0 ? `<span class="desc" style="width:${pc(resto)}">Descansá ${mmss(resto)}</span>` : ''}</div>
-        <p class="ed-leyenda">Total ${mmss(b.descanso)}: 3·2·1, ${mmss(s)} de sombra y ${mmss(Math.max(0, resto))} quieto. En la última serie no hay sombra.</p>`
-        : `<p class="ed-leyenda">Sin sombra: ${b.descanso ? `los ${mmss(b.descanso)} son de descanso quieto` : 'no hay descanso'}.</p>`}
+      ${s > 0 ? `<div class="ed-reparto" aria-label="Cómo se reparte el descanso">${prep ? `<span class="prep" style="width:${pc(prep)}"></span>` : ''}<span class="somb" style="width:${pc(s)}">Sombra ${mmss(s)}</span>${resto > 0 ? `<span class="desc" style="width:${pc(resto)}">Quieto ${mmss(resto)}</span>` : ''}</div>` : ''}
     </div>`
   }
 
   function editor(b) {
     const enlazadas = detalle.enlaces[b.id] || []
     const tipo = claseDe(b)
-    let h = `<div class="col ed-cuerpo" style="gap: 10px; margin-top: 6px;">
-      <div class="campo"><label>Nombre</label><input value="${esc(b.nombre)}" data-txt="nombre"></div>
-      ${enlazadas.length ? `<p class="enlace-aviso">🔗 Es el mismo ejercicio que en ${esc(enlazadas.join(', '))}: lo que cambies o mejores acá se actualiza allá también.</p>` : ''}`
+    let h = `<div class="col ed-cuerpo" style="gap: 7px; margin-top: 4px;">
+      <input class="ed-nombre" value="${esc(b.nombre)}" data-txt="nombre" placeholder="Nombre" aria-label="Nombre">
+      ${enlazadas.length ? `<p class="ed-enlace">🔗 También en ${esc(enlazadas.join(', '))}: se actualizan juntos.</p>` : ''}`
     if (tipo === 'reps') {
+      const grupos = detalle.grupos || []
+      const igual = (x, y) => String(x || '').toLowerCase().replace(/s$/, '') === String(y || '').toLowerCase().replace(/s$/, '')
+      const lista = b.grupo && !grupos.some((g) => igual(g, b.grupo)) ? [...grupos, b.grupo] : grupos
+      h += b.grupo && !cambiandoGrupo
+        ? `<div class="ed-grupo elegido"><span class="ed-etq">Grupo</span><b class="ed-grupo-titulo">${esc(b.grupo)}</b><button type="button" class="ed-chip otro" data-grupo-cambiar>Cambiar</button></div>`
+        : `<div class="ed-grupo"><span class="ed-etq">Grupo</span><div class="ed-grupos">${lista.map((g) => `<button type="button" class="ed-chip" data-grupo="${esc(g)}" aria-pressed="${igual(b.grupo, g)}">${esc(g)}</button>`).join('')}
+          ${grupoNuevo ? '<input class="ed-grupo-nuevo" data-grupo-nuevo placeholder="Ej.: Gemelos" aria-label="Grupo nuevo" maxlength="24">' : '<button type="button" class="ed-chip otro" data-grupo-otro>+ Otro</button>'}</div></div>`
       h += `<div class="ed-grilla">${contador(b, 'series', 'Series')}${contador(b, 'reps', 'Reps')}${filaAyuda(['series', 'reps'])}
           ${contador(b, 'peso', 'Peso')}${contador(b, 'descanso', 'Descanso')}${filaAyuda(['peso', 'descanso'])}</div>
         ${bloqueSombra(b)}
-        <div class="ed-sube"><span>Subís de peso al llegar a</span>${info('repsTope')}${paso(b, 'repsTope')}</div>${filaAyuda(['repsTope'])}
-        ${masOpciones(b, 'grupo y nota', `<div class="ed-opc">
-          <div class="ed-orow"><span class="ed-etq">Grupo</span><div class="ed-chips">${GRUPOS.map((g) => `<button type="button" class="ed-chip" data-grupo="${g}" aria-pressed="${b.grupo === g}">${g}</button>`).join('')}</div></div>
+        <div class="ed-sube"><span>Subir peso a las</span>${paso(b, 'repsTope')}<span>reps</span>${info('repsTope')}</div>${filaAyuda(['repsTope'])}
+        ${masOpciones(b, 'ayuda y nota', `<div class="ed-opc">
           <div class="ed-orow"><span class="ed-etq">${b.admiteAyuda ? 'Con ayuda (+)' : 'Reps de más'} ${info('repsExtra')}</span>${paso(b, 'repsExtra')}</div>${filaAyuda(['repsExtra'])}
           <div class="ed-orow"><span class="ed-etq">Con ayuda ${info('conAyuda')}</span><label class="ed-sw"><input type="checkbox" data-chk="admiteAyuda" ${b.admiteAyuda ? 'checked' : ''} aria-label="Admite reps con ayuda"><i></i></label></div>${filaAyuda(['conAyuda'])}
           <input class="ed-nota" value="${esc(b.nota || '')}" data-txt="nota" placeholder="Nota (opcional): agarre ancho…" aria-label="Nota">
@@ -205,13 +209,40 @@
           <div class="fila"><button type="button" class="crece bloque-ed-cab" data-abrir><span class="texto-3 mono chico">${i + 1}</span> ${icono(claseDe(b))}<b>${esc(b.nombre)}</b><span class="texto-3 chico"> · ${esc(descripcion(b))}</span><span class="enlace-chip" data-chip hidden></span></button>
             <button type="button" class="boton chico suave" aria-label="Subir" data-mover="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
             <button type="button" class="boton chico suave" aria-label="Bajar" data-mover="1" ${i === r.bloques.length - 1 ? 'disabled' : ''}>↓</button></div>
-          ${abierto === b.id ? editor(b) : ''}</div>`).join('') || '<p class="vacio">Sumá ejercicios y demás con los botones de abajo.</p>'}</div>
+          </div>`).join('') || '<p class="vacio">Sumá ejercicios y demás con los botones de abajo.</p>'}</div>
       <button type="button" class="boton ancho" id="sumar-bloque">+ Sumar</button>
       <p class="ayuda">Los cambios valen desde el próximo entreno.${enCurso ? ' Tenés esta rutina en curso: si la cambiás ahora, el entreno de hoy ya toma los cambios.' : ''}</p>
       <p class="guardado-auto listo" role="status" id="guardado">✓ Se guarda solo</p>
       <button type="button" class="boton suave ancho" id="borrar">Borrar rutina</button>`
     conectar()
     pintarEnlaces()
+    pintarHoja()
+  }
+
+  // ---------- El ejercicio se edita en una hoja aparte (sube desde abajo y no alarga la lista) ----------
+  function abrirHoja(bid) {
+    const b = rutina.bloques.find((x) => x.id === bid)
+    if (!b) return
+    grupoNuevo = false
+    cambiandoGrupo = false
+    const h = hoja(b.nombre || 'Ejercicio', '')
+    h.el.classList.add('hoja-ed')
+    const cerrar = () => { h.cerrar(); hojaEd = null; if (timer) guardar(); pintar() }
+    h.el.parentElement.onclick = cerrar
+    h.el.querySelector('.cerrar').onclick = cerrar
+    hojaEd = { id: bid, h, cerrar }
+    pintarHoja()
+  }
+  function pintarHoja() {
+    if (!hojaEd) return
+    const b = rutina.bloques.find((x) => x.id === hojaEd.id)
+    if (!b || !document.contains(hojaEd.h.el)) { if (b) hojaEd.h.cerrar(); hojaEd = null; return }
+    const cuerpo = hojaEd.h.el.querySelector('.hoja-cuerpo')
+    const arriba = [hojaEd.h.el.scrollTop, cuerpo.scrollTop]
+    hojaEd.h.el.querySelector('h2').textContent = b.nombre || 'Ejercicio'
+    cuerpo.innerHTML = editor(b)
+    conectarEditor(cuerpo, b)
+    ;[hojaEd.h.el.scrollTop, cuerpo.scrollTop] = arriba
   }
 
   function pintarEnlaces() {
@@ -269,8 +300,8 @@
           // Los ejercicios van antes del kick boxing; lo demás, al final (antes de estirar).
           const k = nb.tipo === 'ejercicio' ? r.bloques.findIndex((b) => b.tipo === 'rondas') : nb.tipo === 'casilla' ? -1 : r.bloques.findIndex((b) => b.tipo === 'casilla')
           r.bloques.splice(k >= 0 ? k : r.bloques.length, 0, nb)
-          abierto = nb.id
           h.cerrar(); pintar(); programar(true)
+          abrirHoja(nb.id)
         }
       })
     }
@@ -284,52 +315,83 @@
     document.querySelectorAll('.bloque-ed').forEach((el) => {
       const i = r.bloques.findIndex((b) => b.id === el.dataset.id)
       const b = r.bloques[i]
-      el.querySelector('[data-abrir]').onclick = () => { abierto = abierto === b.id ? null : b.id; pintar() }
+      el.querySelector('[data-abrir]').onclick = () => abrirHoja(b.id)
       el.querySelectorAll('[data-mover]').forEach((m) => {
         m.onclick = () => { const j = i + Number(m.dataset.mover); [r.bloques[i], r.bloques[j]] = [r.bloques[j], r.bloques[i]]; pintar(); programar(true) }
       })
-      if (abierto !== b.id) return
-      el.querySelectorAll('[data-txt]').forEach((x) => { x.oninput = () => { b[x.dataset.txt] = x.value || (x.dataset.txt === 'nombre' ? '' : undefined); programar() } })
-      // − y +, o tocar el número y escribirlo (1:30, 12,5…)
-      el.querySelectorAll('[data-paso]').forEach((x) => {
-        x.onclick = () => { const k = x.dataset.paso; fijar(b, k, valor(b, k) + Number(x.dataset.d) * CAMPOS[k].paso); pintar(); programar() }
-      })
-      el.querySelectorAll('[data-v]').forEach((x) => {
-        x.onfocus = () => x.select()
-        x.onchange = () => { fijar(b, x.dataset.v, leer(x.dataset.v, x.value)); pintar(); programar() }
-        x.onkeydown = (e) => { if (e.key === 'Enter') x.blur() }
-      })
-      el.querySelectorAll('[data-info]').forEach((x) => { x.onclick = (e) => { e.preventDefault(); const k = x.dataset.info; if (!ayudas.delete(k)) ayudas.add(k); pintar() } })
-      el.querySelectorAll('[data-grupo]').forEach((x) => { x.onclick = () => { b.grupo = b.grupo === x.dataset.grupo ? undefined : x.dataset.grupo; pintar(); programar() } })
-      if (el.querySelector('[data-mas-op]')) el.querySelector('[data-mas-op]').onclick = () => { if (!masAbierto.delete(b.id)) masAbierto.add(b.id); pintar() }
-      if (el.querySelector('[data-sombra]')) {
-        el.querySelector('[data-sombra]').onchange = (e) => {
-          if (e.target.checked) {
-            if (!(b.descanso >= 15)) b.descanso = 90
-            b.sombra = Math.min(sombraAntes[b.id] || 30, b.descanso - 5)
-          } else { sombraAntes[b.id] = b.sombra; b.sombra = 0 }
-          pintar(); programar()
-        }
-      }
-      el.querySelectorAll('[data-ronda-paso]').forEach((x) => {
-        x.onclick = () => { const ro = b.rondas[Number(x.dataset.rondaPaso)]; ro.segundos = Math.max(5, Math.min(3600, (Number(ro.segundos) || 0) + Number(x.dataset.d) * 15)); pintar(); programar() }
-      })
-      el.querySelectorAll('[data-chk]').forEach((x) => { x.onchange = () => { b[x.dataset.chk] = x.checked || undefined; programar(); pintar() } })
-      el.querySelectorAll('[data-r="texto"]').forEach((x) => { x.oninput = () => { b.rondas[Number(x.dataset.ronda)].texto = x.value; programar() } })
-      el.querySelectorAll('[data-r="segundos"]').forEach((x) => {
-        x.onfocus = () => x.select()
-        x.onkeydown = (e) => { if (e.key === 'Enter') x.blur() }
-        x.onchange = () => { const v = leer('segundos', x.value); if (Number.isFinite(v) && v > 0) b.rondas[Number(x.dataset.ronda)].segundos = Math.min(3600, Math.round(v)); pintar(); programar() }
-      })
-      const q = (s) => el.querySelector(s)
-      if (q('[data-modo]')) q('[data-modo]').onclick = () => { b.modo = b.modo === 'cronometro' ? 'cuenta' : 'cronometro'; if (b.modo === 'cronometro' && b.descansoDespues == null) b.descansoDespues = 60; pintar(); programar(true) }
-      if (q('[data-mas-ronda]')) q('[data-mas-ronda]').onclick = () => { b.rondas.push({ segundos: 60, texto: `Ronda ${b.rondas.length + 1}` }); pintar(); programar(true) }
-      if (q('[data-menos-ronda]')) q('[data-menos-ronda]').onclick = () => { b.rondas.pop(); pintar(); programar(true) }
-      q('[data-quitar]').onclick = () => { r.bloques.splice(i, 1); abierto = null; pintar(); programar(true) }
-      if (q('[data-grafico]')) q('[data-grafico]').onclick = () => progreso(b)
-      if (q('[data-sumar]')) q('[data-sumar]').onclick = () => sumarAOtra(b)
-      q('[data-txt="nombre"]').onblur = () => { if (timer) guardar() }
     })
+  }
+
+  function conectarEditor(el, b) {
+    const r = rutina
+    el.querySelectorAll('[data-txt]').forEach((x) => {
+      x.oninput = () => {
+        b[x.dataset.txt] = x.value || (x.dataset.txt === 'nombre' ? '' : undefined)
+        if (x.dataset.txt === 'nombre' && hojaEd) hojaEd.h.el.querySelector('h2').textContent = x.value || 'Ejercicio'
+        programar()
+      }
+    })
+    // − y +, o tocar el número y escribirlo (1:30, 12,5…)
+    el.querySelectorAll('[data-paso]').forEach((x) => {
+      x.onclick = () => { const k = x.dataset.paso; fijar(b, k, valor(b, k) + Number(x.dataset.d) * CAMPOS[k].paso); pintar(); programar() }
+    })
+    el.querySelectorAll('[data-v]').forEach((x) => {
+      x.onfocus = () => x.select()
+      x.onchange = () => { fijar(b, x.dataset.v, leer(x.dataset.v, x.value)); pintar(); programar() }
+      x.onkeydown = (e) => { if (e.key === 'Enter') x.blur() }
+    })
+    el.querySelectorAll('[data-info]').forEach((x) => { x.onclick = (e) => { e.preventDefault(); const k = x.dataset.info; if (!ayudas.delete(k)) ayudas.add(k); pintar() } })
+    el.querySelectorAll('[data-grupo]').forEach((x) => { x.onclick = () => { b.grupo = x.getAttribute('aria-pressed') === 'true' ? undefined : x.dataset.grupo; cambiandoGrupo = false; pintar(); programar() } })
+    if (el.querySelector('[data-grupo-cambiar]')) el.querySelector('[data-grupo-cambiar]').onclick = () => { cambiandoGrupo = true; pintar() }
+    if (el.querySelector('[data-grupo-otro]')) el.querySelector('[data-grupo-otro]').onclick = () => { grupoNuevo = true; pintar(); const n = el.querySelector('[data-grupo-nuevo]'); if (n) n.focus() }
+    if (el.querySelector('[data-grupo-nuevo]')) {
+      const n = el.querySelector('[data-grupo-nuevo]')
+      let hecho = false
+      const listo = () => {
+        if (hecho) return
+        hecho = true
+        const g = n.value.trim().replace(/\s+/g, ' ')
+        grupoNuevo = false
+        if (g) {
+          cambiandoGrupo = false
+          const ya = (detalle.grupos || []).find((x) => x.toLowerCase().replace(/s$/, '') === g.toLowerCase().replace(/s$/, ''))
+          b.grupo = ya || g.charAt(0).toUpperCase() + g.slice(1)
+          if (!ya) detalle.grupos = [...(detalle.grupos || []), b.grupo]
+          programar()
+        }
+        pintar()
+      }
+      n.onkeydown = (e) => { if (e.key === 'Enter') n.blur(); if (e.key === 'Escape') { n.value = ''; n.blur() } }
+      n.onblur = listo
+    }
+    if (el.querySelector('[data-mas-op]')) el.querySelector('[data-mas-op]').onclick = () => { if (!masAbierto.delete(b.id)) masAbierto.add(b.id); pintar() }
+    if (el.querySelector('[data-sombra]')) {
+      el.querySelector('[data-sombra]').onchange = (e) => {
+        if (e.target.checked) {
+          if (!(b.descanso >= 15)) b.descanso = 90
+          b.sombra = Math.min(sombraAntes[b.id] || 30, b.descanso - 5)
+        } else { sombraAntes[b.id] = b.sombra; b.sombra = 0 }
+        pintar(); programar()
+      }
+    }
+    el.querySelectorAll('[data-ronda-paso]').forEach((x) => {
+      x.onclick = () => { const ro = b.rondas[Number(x.dataset.rondaPaso)]; ro.segundos = Math.max(5, Math.min(3600, (Number(ro.segundos) || 0) + Number(x.dataset.d) * 15)); pintar(); programar() }
+    })
+    el.querySelectorAll('[data-chk]').forEach((x) => { x.onchange = () => { b[x.dataset.chk] = x.checked || undefined; programar(); pintar() } })
+    el.querySelectorAll('[data-r="texto"]').forEach((x) => { x.oninput = () => { b.rondas[Number(x.dataset.ronda)].texto = x.value; programar() } })
+    el.querySelectorAll('[data-r="segundos"]').forEach((x) => {
+      x.onfocus = () => x.select()
+      x.onkeydown = (e) => { if (e.key === 'Enter') x.blur() }
+      x.onchange = () => { const v = leer('segundos', x.value); if (Number.isFinite(v) && v > 0) b.rondas[Number(x.dataset.ronda)].segundos = Math.min(3600, Math.round(v)); pintar(); programar() }
+    })
+    const q = (s) => el.querySelector(s)
+    if (q('[data-modo]')) q('[data-modo]').onclick = () => { b.modo = b.modo === 'cronometro' ? 'cuenta' : 'cronometro'; if (b.modo === 'cronometro' && b.descansoDespues == null) b.descansoDespues = 60; pintar(); programar(true) }
+    if (q('[data-mas-ronda]')) q('[data-mas-ronda]').onclick = () => { b.rondas.push({ segundos: 60, texto: `Ronda ${b.rondas.length + 1}` }); pintar(); programar(true) }
+    if (q('[data-menos-ronda]')) q('[data-menos-ronda]').onclick = () => { b.rondas.pop(); pintar(); programar(true) }
+    q('[data-quitar]').onclick = () => { const i = r.bloques.findIndex((x) => x.id === b.id); if (i >= 0) r.bloques.splice(i, 1); if (hojaEd) hojaEd.h.cerrar(); hojaEd = null; pintar(); programar(true) }
+    if (q('[data-grafico]')) q('[data-grafico]').onclick = () => progreso(b)
+    if (q('[data-sumar]')) q('[data-sumar]').onclick = () => sumarAOtra(b)
+    q('[data-txt="nombre"]').onblur = () => { if (timer) guardar() }
   }
 
   function sumarAOtra(b) {
