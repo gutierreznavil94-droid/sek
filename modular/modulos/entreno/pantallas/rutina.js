@@ -87,6 +87,7 @@
     repsTope: 'Cuando llegás a estas reps, toca subir el peso (+10 XP) y las reps arrancan de nuevo.',
     grupo: 'Para ordenar: pecho, espalda, pierna… No cambia el entreno.',
     repsExtra: 'Reps que sumás arriba de las de siempre en cada serie.',
+    conAyuda: 'Las reps con ayuda se anotan aparte («8 +3 ayuda»): no cuentan para récord ni para subir peso, sí para el volumen.',
     nota: 'Un recordatorio que ves durante el entreno, por ejemplo «agarre ancho».',
     objetivo: 'Cuánto querés aguantar. El cronómetro cuenta para arriba; si lo pasás, el objetivo sube 1 s solo y es récord.',
     pesoColgado: 'Peso colgado del cinturón. En 0 es solo tu cuerpo.',
@@ -94,6 +95,7 @@
     tiempo: 'Cuánto dura. Arranca con 3·2·1 y cuenta para abajo.',
     descansoEntre: 'Descanso entre una ronda y la otra.',
   }
+  const GRUPOS = ['Pecho', 'Espalda', 'Pierna', 'Hombro', 'Brazos', 'Abdomen']
   const ayudas = new Set()
   const masAbierto = new Set()
   const sombraAntes = {}
@@ -124,7 +126,7 @@
     <button type="button" data-paso="${k}" data-d="1" aria-label="Más">+</button></div>`
   const contador = (b, k, etq, ay = k) => `<div class="ed-cont"><span class="ed-etq">${etq} ${info(ay)}</span>${paso(b, k)}</div>`
   const texto = (b, k, etq, ay, ph = '') => `<div class="campo"><label>${etq}${ay ? ' ' + info(ay) : ''}</label>${ay ? filaAyuda([ay]) : ''}<input value="${esc(b[k] || '')}" data-txt="${k}" placeholder="${ph}"></div>`
-  const masOpciones = (b, resumen, cuerpo) => `<button type="button" class="ed-mas" data-mas-op aria-expanded="${masAbierto.has(b.id)}">${masAbierto.has(b.id) ? '▾' : '▸'} Más opciones <span>(${resumen})</span></button>
+  const masOpciones = (b, resumen, cuerpo) => `<button type="button" class="ed-mas" data-mas-op aria-expanded="${masAbierto.has(b.id)}">${masAbierto.has(b.id) ? '▾' : '▸'} Más opciones${masAbierto.has(b.id) ? '' : ` <span>· ${resumen}</span>`}</button>
     ${masAbierto.has(b.id) ? `<div class="col" style="gap: 10px;">${cuerpo}</div>` : ''}`
 
   function bloqueSombra(b) {
@@ -153,10 +155,12 @@
           ${contador(b, 'peso', 'Peso')}${contador(b, 'descanso', 'Descanso')}${filaAyuda(['peso', 'descanso'])}</div>
         ${bloqueSombra(b)}
         <div class="ed-sube"><span>Subís de peso al llegar a</span>${info('repsTope')}${paso(b, 'repsTope')}</div>${filaAyuda(['repsTope'])}
-        ${masOpciones(b, 'grupo, reps de más, nota', `${texto(b, 'grupo', 'Grupo', 'grupo', 'Pecho, espalda, pierna…')}
-          <div class="ed-grilla">${contador(b, 'repsExtra', b.admiteAyuda ? 'Con ayuda (+)' : 'Reps de más', 'repsExtra')}${filaAyuda(['repsExtra'])}</div>
-          ${texto(b, 'nota', 'Nota', 'nota', 'Ej.: agarre ancho')}
-          <label class="ed-chk"><input type="checkbox" data-chk="admiteAyuda" ${b.admiteAyuda ? 'checked' : ''}><span>Admite reps con ayuda <span class="texto-3 chico">(se anotan aparte y no cuentan para récord ni para subir peso)</span></span></label>`)}`
+        ${masOpciones(b, 'grupo y nota', `<div class="ed-opc">
+          <div class="ed-orow"><span class="ed-etq">Grupo</span><div class="ed-chips">${GRUPOS.map((g) => `<button type="button" class="ed-chip" data-grupo="${g}" aria-pressed="${b.grupo === g}">${g}</button>`).join('')}</div></div>
+          <div class="ed-orow"><span class="ed-etq">${b.admiteAyuda ? 'Con ayuda (+)' : 'Reps de más'} ${info('repsExtra')}</span>${paso(b, 'repsExtra')}</div>${filaAyuda(['repsExtra'])}
+          <div class="ed-orow"><span class="ed-etq">Con ayuda ${info('conAyuda')}</span><label class="ed-sw"><input type="checkbox" data-chk="admiteAyuda" ${b.admiteAyuda ? 'checked' : ''} aria-label="Admite reps con ayuda"><i></i></label></div>${filaAyuda(['conAyuda'])}
+          <input class="ed-nota" value="${esc(b.nota || '')}" data-txt="nota" placeholder="Nota (opcional): agarre ancho…" aria-label="Nota">
+        </div>`)}`
     }
     if (tipo === 'aguantar') {
       h += `<div class="ed-grilla uno">${contador(b, 'segundos', 'Objetivo', 'objetivo')}${filaAyuda(['objetivo'])}
@@ -180,8 +184,8 @@
     }
     if (tipo === 'casilla') h += '<p class="ed-leyenda">En el entreno aparece para tildar cuando lo hacés. Sin números.</p>'
     const sumar = (b.tipo === 'ejercicio' || b.tipo === 'temporizador') && detalle.otras.some((o) => !(detalle.enlaces[b.id] || []).includes(o.nombre))
-    h += `<div class="botonera">${b.tipo === 'ejercicio' ? '<button type="button" class="boton" data-grafico>📈 Ver progreso</button>' : ''}${sumar ? '<button type="button" class="boton" data-sumar>🔗 Sumar a otra rutina</button>' : ''}
-      <button type="button" class="boton peligro" data-quitar>${enlazadas.length ? 'Quitar de esta rutina' : 'Quitar'}</button></div></div>`
+    h += `<div class="ed-acciones">${b.tipo === 'ejercicio' ? '<button type="button" class="boton chico" data-grafico>📈 Progreso</button>' : ''}${sumar ? '<button type="button" class="boton chico" data-sumar>🔗 Enlazar</button>' : ''}
+      <button type="button" class="boton chico peligro" data-quitar>${enlazadas.length ? 'Quitar de acá' : 'Quitar'}</button></div></div>`
     return h
   }
 
@@ -296,6 +300,7 @@
         x.onkeydown = (e) => { if (e.key === 'Enter') x.blur() }
       })
       el.querySelectorAll('[data-info]').forEach((x) => { x.onclick = (e) => { e.preventDefault(); const k = x.dataset.info; if (!ayudas.delete(k)) ayudas.add(k); pintar() } })
+      el.querySelectorAll('[data-grupo]').forEach((x) => { x.onclick = () => { b.grupo = b.grupo === x.dataset.grupo ? undefined : x.dataset.grupo; pintar(); programar() } })
       if (el.querySelector('[data-mas-op]')) el.querySelector('[data-mas-op]').onclick = () => { if (!masAbierto.delete(b.id)) masAbierto.add(b.id); pintar() }
       if (el.querySelector('[data-sombra]')) {
         el.querySelector('[data-sombra]').onchange = (e) => {
