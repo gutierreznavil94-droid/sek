@@ -20,6 +20,8 @@
   }
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
   /** Los íconos dibujados de Shinobi (los mismos de la v0.88.27, temas/shinobi/iconos.ts): solo los usa Organización. */
+  /** Color del «hueco» de los íconos dibujados (el fondo que se ve adentro del ícono). */
+  const H = 'var(--ico-hueco, #121110)'
   const DIBUJOS = {
   // Importancia: ■ sello hanko, ▲ kasa, ● shuriken
   'icono-importancia-alta': `<rect x="4" y="4" width="16" height="16" rx="2.5" fill="currentColor" stroke="none" transform="rotate(-6 12 12)"/><path d="M8.5 9.5h7M12 7.5v9M8.5 14.5h7" stroke="${H}" stroke-width="1.6" transform="rotate(-6 12 12)"/>`,

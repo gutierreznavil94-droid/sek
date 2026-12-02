@@ -197,3 +197,16 @@ test('web: la pantalla y la API de organización piden sesión y funcionan', asy
   assert.equal(mal.statusCode, 400)
   await app.close()
 })
+
+// ---------- La pantalla arranca sin errores (antes faltaba `H` y quedaba en negro) ----------
+
+test('pantalla: organizacion.js se carga sin errores de nombres sin definir', () => {
+  const vm = require('node:vm')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const codigo = fs.readFileSync(path.join(__dirname, 'pantallas', 'organizacion.js'), 'utf8')
+  const SEK = { v88: { montar() {} }, api: () => new Promise(() => {}), mensaje() {} }
+  const ctx = { window: { OrgModelo: M }, SEK, document: { getElementById: () => null }, location: { search: '' }, URLSearchParams }
+  ctx.window.SEK = SEK
+  assert.doesNotThrow(() => vm.runInNewContext(codigo, ctx))
+})
