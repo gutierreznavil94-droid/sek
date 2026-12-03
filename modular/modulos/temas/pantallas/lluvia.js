@@ -25,6 +25,7 @@
     entreno: { vel: [270, 175], largo: [40, 22], alfa: [0.55, 0.3], area: 5200, diagonal: 0.36 },
     calendario: { vel: [95, 58], largo: [24, 14], alfa: [0.5, 0.26], area: 7000, diagonal: 0.04 },
     mas: { vel: [125, 78], largo: [22, 13], alfa: [0.5, 0.27], area: 8000, diagonal: 0.5 },
+    organizacion: { vel: [125, 78], largo: [22, 13], alfa: [0.5, 0.27], area: 8000, diagonal: 0.5, nubes: true },
   }
   const enRango = (r) => r[0] + Math.random() * (r[1] - r[0])
   const quieto = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches

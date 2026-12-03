@@ -27,18 +27,34 @@ test('modelo: arranca con Sueltas y Personal, y normalizar agrega Sueltas si fal
   assert.equal(M.normalizar('basura', HOY).frentes.length, 2)
 })
 
-test('modelo: Clasificar exige todo y deja la tarea en el frente', () => {
+test('modelo: Anotar va directo a Sueltas (o al frente elegido), con fecha, «necesito a alguien» y suelta de verdad', () => {
   const d = M.datosIniciales(HOY)
-  const it = M.anotar(d, 'Llamar a Facu', 'personal')
-  assert.deepEqual(M.faltan({ quien: 'yo' }), ['imp', 'rapidez', 'donde', 'fecha'])
-  assert.deepEqual(M.faltan({ quien: 'delegar', imp: 'alta', rapidez: 'rapida', donde: 'nada', fecha: 'libre' }), ['quien'])
-  assert.equal(M.clasificar(d, it.id, 'personal', { quien: 'yo' }, HOY), null)
-  const t = M.clasificar(d, it.id, 'personal', { quien: 'yo', imp: 'alta', rapidez: 'rapida', donde: 'nada', fecha: HOY }, HOY)
-  assert.equal(t.texto, 'Llamar a Facu')
-  assert.equal(t.fecha, HOY)
-  assert.equal(t.donde, undefined)
-  assert.equal(d.bandeja.length, 0)
+  const r = M.anotar(d, '  Pagar la luz ', {}, HOY)
+  assert.equal(r.f.id, 'sueltas')
+  assert.equal(r.t.texto, 'Pagar la luz')
+  assert.equal(r.t.verdadera, undefined)
+  const v = M.anotar(d, 'Regar', { verdadera: true, fecha: HOY }, HOY)
+  assert.equal(v.t.verdadera, true)
   assert.equal(M.meToca(d, HOY).length, 1)
+  const p = M.anotar(d, 'Llamar a Facu', { frente: 'personal', alguien: true, verdadera: true }, HOY)
+  assert.equal(p.f.id, 'personal')
+  assert.equal(p.t.quien, 'alguien')
+  assert.equal(p.t.verdadera, undefined, 'solo las de Sueltas pueden ser sueltas de verdad')
+  assert.equal(M.anotar(d, '   '), null)
+  assert.equal(d.bandeja.length, 0)
+  // pasar a un frente le saca lo de «suelta de verdad»
+  assert.ok(M.moverTarea(d, 'sueltas', v.t.id, 'personal', HOY))
+  assert.equal(v.t.verdadera, undefined)
+})
+
+test('modelo: borrar una tarea y vaciar las hechas de un frente', () => {
+  const d = M.datosIniciales(HOY)
+  d.frentes[1].tareas.push(tarea('a', { estado: 'hecho' }), tarea('b', { estado: 'hecho' }), tarea('c'))
+  assert.equal(M.vaciarHechas(d, 'personal'), 2)
+  assert.deepEqual(d.frentes[1].tareas.map((t) => t.id), ['c'])
+  assert.equal(M.borrarTarea(d, 'personal', 'c').id, 'c')
+  assert.equal(d.frentes[1].tareas.length, 0)
+  assert.equal(M.borrarTarea(d, 'personal', 'no'), null)
 })
 
 test('modelo: «Hoy me toca a mí» es solo lo mío con fecha de hoy o vencida', () => {
@@ -60,16 +76,25 @@ test('modelo: eliminar borra el frente con sus tareas; Sueltas no se elimina ni 
   assert.equal(d.frentes.some((x) => x.id === f.id), false)
 })
 
-test('modelo: sugerir solo resalta y aprende cuando se elige otro', () => {
-  const d = M.datosIniciales(HOY)
-  const obras = M.nuevoFrente(d, HOY, 'Obras')
-  obras.palabras = ['fibra', 'postes']
-  assert.equal(M.sugerir(d, 'Revisar postes de la fibra').f, obras)
-  const it = M.anotar(d, 'Revisar postes de la fibra')
-  M.clasificar(d, it.id, 'personal', { quien: 'yo', imp: 'baja', rapidez: 'lenta', donde: 'calle', fecha: 'libre' }, HOY)
-  assert.ok(obras.no.includes('postes'))
-  d.ajustes.sugerir = false
-  assert.equal(M.sugerir(d, 'Revisar postes de la fibra'), null)
+test('modelo: lo viejo se simplifica (Bandeja → Sueltas, sin importancia/rapidez/dónde, Delegar → Necesito a alguien)', () => {
+  const viejo = {
+    formato: 1,
+    frentes: [
+      { id: 'sueltas', nombre: 'Sueltas', tipo: 'sueltas', tareas: [tarea('s', { imp: 'alta' })] },
+      { id: 'tumi', nombre: 'Tumi', tareas: [tarea('t', { quien: 'delegar', quienNombre: 'Facu', imp: 'baja', rapidez: 'lenta', donde: 'calle' })] },
+    ],
+    bandeja: [{ id: 'b1', texto: 'idea suelta', creada: 5 }, { id: 'b2', texto: 'para Tumi', frente: 'tumi', creada: 6 }],
+  }
+  const d = M.normalizar(viejo, HOY)
+  assert.equal(d.bandeja.length, 0)
+  const [su, tumi] = d.frentes
+  assert.deepEqual(su.tareas.map((t) => [t.texto, !!t.verdadera]), [['tarea s', true], ['idea suelta', false]])
+  assert.deepEqual(tumi.tareas.map((t) => t.texto), ['tarea t', 'para Tumi'])
+  const t = tumi.tareas[0]
+  assert.equal(t.quien, 'alguien')
+  for (const k of ['imp', 'rapidez', 'donde']) assert.equal(t[k], undefined, k)
+  // Normalizar otra vez no cambia nada (lo anotado rápido en Sueltas sigue liso).
+  assert.deepEqual(M.normalizar(JSON.parse(JSON.stringify(d)), HOY), d)
 })
 
 test('modelo: el límite va de 1 a 9 y las fechas se cuentan bien', () => {
@@ -95,7 +120,7 @@ test('leer sin nada guardado da Sueltas y Personal; guardar y volver a leer', as
   const g = await org.guardar(id, d)
   assert.ok(g.actualizado > 0)
   const otra = await org.leer(id)
-  assert.equal(otra.datos.bandeja[0].texto, 'Pagar la luz')
+  assert.equal(otra.datos.frentes[0].tareas[0].texto, 'Pagar la luz')
   assert.equal(otra.actualizado, g.actualizado)
 })
 
@@ -155,7 +180,8 @@ test('importa Organización de una copia de la app vieja (tabla o datos sueltos)
   assert.equal(await org.importar(id, [{ id: 'datos', datos: viejo, actualizado: 9 }]), 1)
   const { datos: d } = await org.leer(id)
   assert.deepEqual(d.frentes.map((f) => f.id), ['sueltas', 'tumi'])
-  assert.equal(d.bandeja.length, 1)
+  assert.equal(d.bandeja.length, 0)
+  assert.equal(d.frentes[0].tareas[0].texto, 'algo', 'lo de la Bandeja pasa a Sueltas')
   assert.equal((await org.resumenHoy(id)).meToca, 1)
   assert.equal(await org.importar(id, viejo), 1)
   assert.equal(await org.importar(id, []), 0)
@@ -168,8 +194,8 @@ test('cada persona ve solo lo suyo', async () => {
   const { datos: d } = await org.leer(a)
   M.anotar(d, 'secreto de Ana')
   await org.guardar(a, d)
-  assert.equal((await org.leer(b)).datos.bandeja.length, 0)
-  assert.equal((await org.leer(a)).datos.bandeja.length, 1)
+  assert.equal((await org.leer(b)).datos.frentes[0].tareas.length, 0)
+  assert.equal((await org.leer(a)).datos.frentes[0].tareas.length, 1)
 })
 
 // ---------- Web ----------
@@ -190,7 +216,7 @@ test('web: la pantalla y la API de organización piden sesión y funcionan', asy
   M.anotar(datos, 'Comprar yerba')
   const p = await app.inject({ method: 'PUT', url: '/api/organizacion', headers: { cookie }, payload: { datos, antes: actualizado } })
   assert.equal(p.statusCode, 200)
-  assert.equal(p.json().datos.bandeja[0].texto, 'Comprar yerba')
+  assert.equal(p.json().datos.frentes[0].tareas[0].texto, 'Comprar yerba')
   const viejo = await app.inject({ method: 'PUT', url: '/api/organizacion', headers: { cookie }, payload: { datos, antes: actualizado } })
   assert.equal(viejo.statusCode, 409)
   const mal = await app.inject({ method: 'PUT', url: '/api/organizacion', headers: { cookie }, payload: { otra: 1 } })

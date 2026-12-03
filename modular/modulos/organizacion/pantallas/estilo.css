@@ -259,3 +259,76 @@
 .fr-toast button { white-space: nowrap; flex: none; min-height: 36px; padding: 0 12px !important; border-radius: 999px; background: var(--fr-tinta) !important; color: var(--fr-papel) !important; font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { .fr *, .fr *::before, .fr *::after, .fr.fr-capas * { animation: none !important; transition: none !important; } }
+
+/* ---------- Organización simple (0.35) ---------- */
+/* Sin la cabecera de la app: «Día 10 ·» va adelante de la fecha y todo sube. */
+.app .cabecera, .app .dia-mini { display: none !important; }
+.app main.contenido { padding-top: calc(var(--arriba, env(safe-area-inset-top, 0px)) + 8px); position: relative; z-index: 1; }
+.fr-fecha b { color: var(--fr-texto); }
+.fr-lapiz { width: 40px; min-height: 40px; justify-content: center; padding: 0 !important; font-size: 17px; }
+
+/* Cajitas: «Hoy» (roja si hay algo, verde si no queda nada; tocarla filtra) y «hecho» */
+.fr-cajitas { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; margin: 10px 0 12px; }
+.fr-cajita { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 9px 10px 11px !important; border-radius: var(--fr-radio) !important; text-align: left;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--fr-linea) 55%, transparent), color-mix(in srgb, var(--fr-linea) 18%, var(--fr-fondo))) !important;
+  border: 1px solid color-mix(in srgb, var(--fr-linea) 70%, transparent) !important; box-shadow: 0 0 22px color-mix(in srgb, var(--fr-linea) 25%, transparent); }
+.fr-cajita::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 5px; height: 1.5px; border-radius: 2px; background: var(--fr-linea); opacity: .8; }
+.fr-cajita .fr-kj { font-size: 22px; line-height: 1; text-shadow: 2px 2px 0 var(--fr-linea); }
+.fr-cajita b { display: block; font-size: 18px; line-height: 1.1; }
+.fr-cajita small { display: block; font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-c-roja { background: linear-gradient(100deg, var(--fr-linea), color-mix(in srgb, var(--fr-linea) 55%, #000)) !important; border-color: color-mix(in srgb, var(--fr-linea) 60%, #fff) !important; box-shadow: 0 0 26px color-mix(in srgb, var(--fr-linea) 60%, transparent); }
+.fr-c-roja b { font-size: 24px; color: #fff; }
+.fr-c-verde { background: linear-gradient(100deg, color-mix(in srgb, var(--fr-hecho) 55%, transparent), color-mix(in srgb, var(--fr-hecho) 15%, var(--fr-fondo))) !important; border-color: color-mix(in srgb, var(--fr-hecho) 70%, transparent) !important; box-shadow: 0 0 22px color-mix(in srgb, var(--fr-hecho) 30%, transparent); }
+.fr-c-verde::after { background: var(--fr-hecho); }
+.fr-c-verde .fr-kj { text-shadow: 2px 2px 0 var(--fr-hecho); }
+.fr-c-hoy[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Más junto */
+.fr-sueltas { margin-bottom: 10px; }
+.fr-grid { gap: 8px; }
+
+/* Frentes en filas finas: nombre en negrita y descripción en Pincel a la derecha */
+.fr-frente { padding: 8px 12px; gap: 0; }
+.fr-frente .fr-f-ic { width: 36px; height: 36px; font-size: 18px; }
+.fr-frente .fr-enso, .fr-frente .fr-enso svg { width: 38px; height: 38px; }
+.fr-frente .fr-enso b { font-size: 10px; }
+.fr-f-ln { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.fr-f-tt { font-weight: 800; font-size: 16px; letter-spacing: .02em; white-space: nowrap; }
+.fr-f-ds { font-family: var(--fr-pincel); font-weight: 400; font-size: 14px; color: var(--fr-texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-f-sg { display: block; font-size: 12.5px; color: var(--fr-texto-3); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-f-ok { color: var(--fr-hecho); }
+.fr-enso svg { width: 52px; height: 52px; }
+
+/* Tareas: círculo de la izquierda (solo Sueltas) y círculo verde de hecha a la derecha */
+.fr-tipo { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1.6px dashed var(--fr-borde) !important; color: var(--fr-texto-2); }
+.fr-tipo .ico { width: 20px; height: 20px; }
+.fr-verdadera { border-style: solid !important; border-color: var(--fr-linea) !important; }
+.fr-tipo-g { width: 46px; height: 46px; }
+.fr-tipo-no { opacity: .35; }
+.fr-ok-c { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--fr-hecho) !important; color: var(--fr-fondo); }
+.fr-ok-c .ico { width: 18px; height: 18px; }
+.fr-ok-lleno { background: var(--fr-hecho) !important; }
+.fr-hecha .fr-tx { padding-right: 0; }
+.fr-hechas { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 4px 2px; font-size: 13.5px; font-weight: 650; color: var(--fr-texto-3); }
+.fr-hechas button { min-height: 32px; }
+
+/* Hojas de Anotar y de una tarea: más juntas, por tiras */
+.fr-hoja-in.fr-junta { gap: 8px; }
+.fr-linea-t { display: flex; gap: 8px; align-items: center; }
+.fr-linea-t input { flex: 1; min-width: 0; }
+.fr-tira-g { padding: 8px 10px 9px; border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--fr-linea) 10%, transparent), rgba(0, 0, 0, .25) 40%); border-left: 3px solid var(--fr-linea); }
+.fr-tira-t { font-family: var(--fr-pincel); font-size: 12.5px; color: color-mix(in srgb, var(--fr-texto) 80%, var(--fr-linea)); margin-bottom: 5px; }
+.fr-tira-t span { color: var(--fr-linea); margin-right: 6px; }
+.fr-cuadros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.fr-cuadro, .fr-boton { display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; font-weight: 650; border: 1px solid rgba(255, 255, 255, .14) !important; background: rgba(255, 255, 255, .045) !important; color: var(--fr-texto); }
+.fr-cuadro { flex-direction: column; gap: 1px; height: 44px; min-width: 0; }
+.fr-cu-ic { font-size: 15px; line-height: 1; }
+.fr-cu-n { font-size: 10.5px; color: var(--fr-texto-2); max-width: 100%; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-boton { height: 34px; font-size: 13.5px; padding: 0 12px !important; }
+.fr-cuadro[aria-pressed="true"], .fr-boton[aria-pressed="true"] { border-color: var(--fr-linea) !important; background: color-mix(in srgb, var(--fr-linea) 22%, transparent) !important; }
+.fr-botones3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.fr-elegir { position: relative; cursor: pointer; }
+.fr-elegir input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; color-scheme: dark; }
+.fr-quien { display: flex; gap: 8px; align-items: center; }
+.fr-quien .fr-ayuda { font-size: 12px; }
+.fr-borrar { align-self: center; min-height: 40px; font-size: 13px; color: var(--fr-texto-3); }

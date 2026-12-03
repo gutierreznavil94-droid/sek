@@ -95,7 +95,31 @@
       }
     }
     if (!d.frentes.some((f) => f.tipo === 'sueltas')) d.frentes.unshift(frenteSueltas(hoy))
+    simplificar(d, ahora)
     return d
+  }
+
+  /**
+   * Organización simple (0.35, formato 2), pedido por Navil:
+   * - No hay más Bandeja: lo que había pasa a Sueltas (o al frente que tenía elegido) como «anotada rápido».
+   * - Lo que ya estaba en Sueltas antes del cambio era suelta «de verdad» (verdadera: true, el ícono ↻).
+   * - Se borran importancia, rapidez y dónde. «Delegar» pasa a «Necesito a alguien».
+   */
+  function simplificar(d, ahora) {
+    const SU = d.frentes.find((f) => f.tipo === 'sueltas')
+    if ((d.formato_simple || 0) < 2) for (const t of SU.tareas) if (t.verdadera === undefined) t.verdadera = true
+    for (const it of d.bandeja) {
+      const f = (it.frente && d.frentes.find((x) => x.id === it.frente)) || SU
+      f.tareas.push({ id: nuevoId(), texto: String(it.texto).trim(), estado: 'por_hacer', quien: 'yo', creada: it.creada || ahora })
+    }
+    d.bandeja = []
+    d.formato_simple = 2
+    for (const f of [...d.frentes, ...d.archivados]) for (const t of f.tareas) {
+      delete t.imp; delete t.rapidez; delete t.donde
+      if (t.quien === 'delegar') t.quien = 'alguien'
+      if (t.quien !== 'yo' && t.quien !== 'alguien') t.quien = 'yo'
+      if (t.verdadera !== true) delete t.verdadera
+    }
   }
 
   // ---------- Consultas ----------
@@ -144,111 +168,38 @@
     return r
   }
 
-  // ---------- Sugerir frente ----------
-  // Mira toda la frase, solo RESALTA un frente y muestra por qué palabras. Nunca elige sola.
-  // Aprende cuando elegís otro. Se puede apagar en Clasificar.
-
-  const VACIAS = new Set('las los que por para con del una uno unos unas sin hay mas como esta este esto ese esa todo toda pero cuando donde porque'.split(' '))
-
-  function palabras(texto) {
-    return texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9ñ]+/).filter((w) => w.length > 1 && !VACIAS.has(w))
-  }
-
-  function sugerir(d, texto) {
-    if (!d.ajustes.sugerir) return null
-    const w = [...new Set(palabras(texto))]
-    let mejor = null
-    let puntos = 0
-    let por = []
-    for (const f of d.frentes) {
-      const clave = new Set(palabras(`${f.nombre} ${(f.palabras || []).join(' ')}`))
-      const vistas = new Set(palabras(f.tareas.map((t) => t.texto).join(' ')).filter((x) => x.length > 3))
-      const no = new Set(f.no || [])
-      const todas = [...clave, ...vistas]
-      let n = 0
-      const r = []
-      for (const x of w) {
-        if (no.has(x)) { n -= 3; continue }
-        if (clave.has(x)) { n += 3; r.push(x) }
-        else if (vistas.has(x)) { n += 2; r.push(x) }
-        else if (x.length > 4 && todas.some((v) => v.length > 4 && v.slice(0, 5) === x.slice(0, 5))) { n += 1; r.push(x) }
-      }
-      if (n > puntos) { puntos = n; mejor = f; por = r }
-    }
-    return mejor && puntos >= 3 ? { f: mejor, por } : null
-  }
-
-  /** Al clasificar: el frente elegido suma las palabras; si sugirió otro, ese aprende que no eran suyas. */
-  function aprender(texto, elegido, sugerida) {
-    const w = palabras(texto).filter((x) => x.length > 2)
-    if (sugerida && sugerida.f !== elegido) sugerida.f.no = [...new Set([...(sugerida.f.no || []), ...sugerida.por])].slice(-80)
-    elegido.palabras = [...new Set([...(elegido.palabras || []), ...w])].slice(-120)
-    if (elegido.no) elegido.no = elegido.no.filter((x) => !w.includes(x))
-  }
-
-  // ---------- Clasificar ----------
-
-  const CAMPOS_CLASIFICAR = { quien: 'quién', imp: 'importancia', rapidez: 'rapidez', donde: 'dónde', fecha: 'fecha' }
-
-  /** Qué falta para poder elegir frente (todo es obligatorio; «Sin dónde» = 'nada' y «Libre» = 'libre' valen). */
-  function faltan(c) {
-    return Object.keys(CAMPOS_CLASIFICAR).filter((k) =>
-      k === 'quien' ? !c.quien || (c.quien !== 'yo' && !(c.quienNombre || '').trim()) : !c[k],
-    )
-  }
-
-  /** Lo que ya se sabía de un ítem de la bandeja (si volvió a Clasificar). */
-  function clasificacionPrevia(it) {
-    const p = it.previo
-    if (!p) return { quien: 'yo' }
-    return { quien: p.quien || 'yo', quienNombre: p.quienNombre, imp: p.imp, rapidez: p.rapidez, donde: p.donde || 'nada', fecha: p.fecha || 'libre' }
-  }
-
   // ---------- Cambios ----------
 
-  function anotar(d, texto, frente) {
-    const it = { id: nuevoId('b'), texto: texto.trim(), creada: Date.now() }
-    if (frente && buscarFrente(d, frente)) it.frente = frente
-    d.bandeja.push(it)
-    return it
-  }
-
-  function clasificar(d, itemId, frenteId, c, hoy) {
-    const i = d.bandeja.findIndex((x) => x.id === itemId)
-    const f = d.frentes.find((x) => x.id === frenteId)
-    if (i < 0 || !f || faltan(c).length) return null
-    const it = d.bandeja[i]
-    aprender(it.texto, f, sugerir(d, it.texto))
-    const previo = it.previo || {}
-    const t = { ...previo, id: previo.id || nuevoId(), texto: it.texto, estado: 'por_hacer', quien: c.quien, creada: previo.creada || it.creada || Date.now() }
-    delete t.quienNombre; delete t.donde; delete t.fecha; delete t.hecha
-    if (c.quien !== 'yo' && (c.quienNombre || '').trim()) t.quienNombre = c.quienNombre.trim()
-    t.imp = c.imp
-    t.rapidez = c.rapidez
-    if (c.donde && c.donde !== 'nada') t.donde = c.donde
-    if (c.fecha && c.fecha !== 'libre') t.fecha = c.fecha
+  /**
+   * Anotar (el + verde): la tarea va directo al frente elegido, o a Sueltas.
+   * op: { frente?, fecha?: 'AAAA-MM-DD', alguien?: true, verdadera?: true (suelta de verdad, ↻) }
+   */
+  function anotar(d, texto, op = {}, hoy) {
+    const tx = String(texto || '').trim()
+    if (!tx) return null
+    const f = (op.frente && d.frentes.find((x) => x.id === op.frente)) || d.frentes.find((x) => x.tipo === 'sueltas')
+    const t = { id: nuevoId(), texto: tx, estado: 'por_hacer', quien: op.alguien ? 'alguien' : 'yo', creada: Date.now() }
+    if (op.fecha) t.fecha = op.fecha
+    if (op.verdadera && f.tipo === 'sueltas') t.verdadera = true
     f.tareas.push(t)
-    f.movido = hoy
-    d.bandeja.splice(i, 1)
-    return t
-  }
-
-  /** «Ya lo hice (menos de 2 min)»: queda anotada como hecha en el frente sugerido, o en Sueltas. */
-  function yaLoHice(d, itemId, hoy) {
-    const i = d.bandeja.findIndex((x) => x.id === itemId)
-    if (i < 0) return null
-    const it = d.bandeja[i]
-    const sg = sugerir(d, it.texto)
-    const f = (it.frente && d.frentes.find((x) => x.id === it.frente)) || (sg && sg.f) || d.frentes.find((x) => x.tipo === 'sueltas') || d.frentes[0]
-    const t = { id: nuevoId(), texto: it.texto, estado: 'hecho', quien: 'yo', creada: it.creada || Date.now(), hecha: Date.now() }
-    f.tareas.push(t)
-    f.movido = hoy
-    d.bandeja.splice(i, 1)
+    if (hoy) f.movido = hoy
     return { f, t }
   }
 
-  function borrarDeBandeja(d, itemId) {
-    d.bandeja = d.bandeja.filter((x) => x.id !== itemId)
+  function borrarTarea(d, fid, tid) {
+    const x = buscarTarea(d, fid, tid)
+    if (!x) return null
+    x.f.tareas = x.f.tareas.filter((t) => t !== x.t)
+    return x.t
+  }
+
+  /** «Vaciar»: borra las hechas de un frente (limpieza). Devuelve cuántas borró. */
+  function vaciarHechas(d, fid) {
+    const f = buscarFrente(d, fid)
+    if (!f) return 0
+    const n = f.tareas.filter((t) => t.estado === 'hecho').length
+    f.tareas = f.tareas.filter((t) => t.estado !== 'hecho')
+    return n
   }
 
   function marcar(d, fid, tid, estado, hoy, ahora = Date.now()) {
@@ -261,20 +212,20 @@
     return x.t
   }
 
-  const CAMPOS_TAREA = ['texto', 'quien', 'quienNombre', 'imp', 'rapidez', 'donde', 'fecha']
+  const CAMPOS_TAREA = ['texto', 'quien', 'fecha', 'verdadera']
 
-  /** Cambia campos de una tarea. Un valor vacío ('' o undefined) borra el campo (Sin dónde, Libre, Sin marcar). */
+  /** Cambia campos de una tarea. Un valor vacío ('' o undefined o false) borra el campo (sin fecha = libre). */
   function cambiarTarea(d, fid, tid, cambios, hoy) {
     const x = buscarTarea(d, fid, tid)
     if (!x) return null
     for (const [k, v] of Object.entries(cambios)) {
       if (!CAMPOS_TAREA.includes(k)) continue
       if (k === 'texto') { if (v && v.trim()) x.t.texto = v.trim(); continue }
-      if (v === undefined || v === '') delete x.t[k]
+      if (v === undefined || v === '' || v === false) delete x.t[k]
       else x.t[k] = v
     }
-    if (!x.t.quien) x.t.quien = 'yo'
-    if (x.t.quien === 'yo') delete x.t.quienNombre
+    if (x.t.quien !== 'alguien') x.t.quien = 'yo'
+    delete x.t.quienNombre
     x.f.movido = hoy
     return x.t
   }
@@ -285,6 +236,7 @@
     if (!x || !g || g === x.f) return false
     x.f.tareas = x.f.tareas.filter((t) => t !== x.t)
     g.tareas.push(x.t)
+    if (g.tipo !== 'sueltas') delete x.t.verdadera
     x.f.movido = hoy
     g.movido = hoy
     return true
@@ -330,7 +282,6 @@
     if (!f || f.tipo === 'sueltas') return null
     d.frentes = d.frentes.filter((x) => x.id !== fid)
     d.archivados = d.archivados.filter((x) => x.id !== fid)
-    for (const it of d.bandeja) if (it.frente === fid) delete it.frente
     return f
   }
 
@@ -347,13 +298,11 @@
   }
 
   return {
-    LIMITE_SUELTAS, COLORES, ICONOS_FRENTE, CAMPOS_CLASIFICAR,
+    LIMITE_SUELTAS, COLORES, ICONOS_FRENTE,
     diaLocal, sumarDias, diasEntre, cuando, nuevoId,
     datosIniciales, normalizar,
     buscarFrente, buscarTarea, toca, meToca, avance, proxima, resumen, recienHechas,
-    palabras, sugerir, aprender,
-    faltan, clasificacionPrevia,
-    anotar, clasificar, yaLoHice, borrarDeBandeja, marcar, cambiarTarea, moverTarea,
+    anotar, borrarTarea, vaciarHechas, marcar, cambiarTarea, moverTarea,
     nuevoFrente, cambiarFrente, finalizarFrente, reabrirFrente, eliminarFrente, moverFrente, cambiarLimite,
   }
 })

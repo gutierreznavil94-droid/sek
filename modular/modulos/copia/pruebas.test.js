@@ -108,7 +108,9 @@ test('importar la copia de ejemplo: cada módulo recibe lo suyo', async () => {
   assert.equal((await comida.aguaDelDia(id, '2026-11-20')).ml, 750)
   assert.equal(await entreno.totalDelDia(id, 'flexiones', '2026-11-20'), 14)
   assert.ok((await habitos.listarForja(id)).enForja.some((h) => h.habito.id === 'forja_agua'))
-  assert.equal((await organizacion.leer(id)).datos.bandeja.length, 1)
+  const orgD = (await organizacion.leer(id)).datos
+  assert.equal(orgD.bandeja.length, 0)
+  assert.ok(orgD.frentes.find((f) => f.tipo === 'sueltas').tareas.length >= 1, 'lo de la Bandeja pasa a Sueltas')
   // ajustes de comun y el tema
   const a = await obtenerAjustes(id)
   assert.equal(a.limiteJuegoSemana, 45)

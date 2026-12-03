@@ -1,6 +1,6 @@
 # Módulo organizacion
 
-**Qué hace:** notas y tareas por **frentes**: Anotar (va a la Bandeja), Clasificar (quién, importancia, rapidez, dónde y fecha son obligatorios), «Hoy me toca a mí», Sueltas (cosas sin proyecto), frentes que se crean, finalizan, reabren y eliminan, sugerir frente, historial de hechas y Deshacer. Traído de `src/organizacion/` de la app vieja (su `CONTRATO.md` pasó a ser este LEEME). Las tareas **no dan XP**.
+**Qué hace:** tareas por **frentes**, simple (0.35, «Organización simple» que armó Navil paso a paso): el + verde anota directo en Sueltas o en el frente elegido (con fecha y «necesito a alguien» opcionales), la cajita «Hoy» cuenta y filtra lo de hoy, el círculo verde marca hecha sin entrar, las hechas se esconden («Ver» / «Vaciar»), frentes que se crean, finalizan, reabren y eliminan, y Deshacer. Ya no hay Bandeja, Clasificar, sugerir frente, importancia, rapidez ni dónde. Traído de `src/organizacion/` de la app vieja (su `CONTRATO.md` pasó a ser este LEEME). Las tareas **no dan XP**.
 
 ## Lo que ofrece su ventanilla
 
@@ -8,7 +8,7 @@
 |---|---|
 | `leer(usuarioId)` | `{ datos, actualizado, hoy }`. Si no guardó nada, arranca con Sueltas y Personal. |
 | `guardar(usuarioId, datos, antes?)` | Guarda todo el JSON (lo manda la pantalla). Lo valida con `normalizar`. Si `antes` no coincide con lo guardado (otro teléfono guardó en el medio), no pisa: error 409. Avisa `organizacion.tarea.hecha` por cada tarea que recién pasó a hecha. |
-| `resumenHoy(usuarioId)` | Para la tira «Hoy me toca a mí» de la pantalla Hoy (módulo **dia**): `{ hoy, limite, tareas: [{ frente, tarea }], meToca, bandeja, hechas, total, porcentaje }`. |
+| `resumenHoy(usuarioId)` | Para la tira «Hoy me toca a mí» de la pantalla Hoy (módulo **dia**): `{ hoy, limite, tareas: [{ frente, tarea }], meToca, bandeja, hechas, total, porcentaje }`. `bandeja` queda siempre en 0. |
 | `marcarHecha(usuarioId, frenteId, tareaId)` | El ✓ de la tira de Hoy. Devuelve `resumenHoy`. |
 | `importar(usuarioId, viejo)` | Trae la tabla `organizacion` de «Copiar todo como texto» de la app vieja (o el objeto de datos). Reemplaza lo que haya. Lo usa el módulo **copia**. |
 | `exportar(usuarioId)` | Los datos de Organización, con la forma que recibe `importar`. Lo usa **copia**. |
@@ -30,46 +30,48 @@ Todas aceptan `tx` opcional al final (transacción compartida). «Hoy» es el d�
 
 - tabla `organizacion_datos`: una fila por persona con todo en un JSON (`datos`) y `actualizado` (ms). Migración `005-organizacion.sql`.
 
-Formato 1 (solo se suman campos; las migraciones van en `normalizar()` y nunca borran lo cargado):
+Formato 1 + `formato_simple: 2` (las migraciones van en `normalizar()` → `simplificar()`):
 
 ```
 {
-  formato: 1,
+  formato: 1, formato_simple: 2,
   frentes: Frente[],      // el primero suele ser «Sueltas» (tipo: 'sueltas')
   archivados: Frente[],   // finalizados (se pueden reabrir)
-  bandeja: ItemBandeja[], // anotado sin clasificar
-  ajustes: { limiteHoy: 3, sugerir: true, vista: 'todo' | 'solo' }
+  bandeja: [],            // ya no se usa: lo que había pasa a Sueltas (o a su frente) al leer
+  ajustes: { limiteHoy: 3, sugerir, vista }   // sugerir y vista ya no se usan
 }
-Frente = { id, nombre, tipo?: 'sueltas', icono, color, sub?, nota?, movido: 'AAAA-MM-DD', palabras?, no?, tareas: Tarea[], finalizado? }
-Tarea  = { id, texto, estado: 'por_hacer' | 'hecho', quien: 'yo' | 'delegar' | 'alguien', quienNombre?,
-           imp?: 'alta' | 'media' | 'baja', rapidez?: 'rapida' | 'lenta', donde?: 'celu' | 'compu' | 'calle',
-           fecha?: 'AAAA-MM-DD', creada: ms, hecha?: ms }
-ItemBandeja = { id, texto, frente?, previo?, creada: ms }
+Frente = { id, nombre, tipo?: 'sueltas', icono, color, sub?, nota?, movido: 'AAAA-MM-DD', tareas: Tarea[], finalizado? }
+Tarea  = { id, texto, estado: 'por_hacer' | 'hecho', quien: 'yo' | 'alguien', fecha?: 'AAAA-MM-DD',
+           verdadera?: true,   // solo en Sueltas: suelta «de verdad» (círculo con ↻); sin esto = anotada rápido (círculo liso)
+           creada: ms, hecha?: ms }
 ```
 
-Sin `donde` = «Sin dónde». Sin `fecha` = «Libre».
+Al pasar a formato_simple 2 (pedido por Navil, 2026-12-03): lo que ya estaba en Sueltas queda como suelta de verdad, la Bandeja pasa a Sueltas como anotada rápido, **se borran** `imp`, `rapidez`, `donde` y `quienNombre`, y «Delegar» pasa a «Necesito a alguien».
+
+Sin `fecha` = libre.
 
 ## Archivos
 
-- `modelo.js`: las reglas (antes `modelo.ts` + `sugerir.ts`). **El mismo archivo** corre en el servidor (`require`) y en la pantalla (`window.OrgModelo`).
+- `modelo.js`: las reglas (antes `modelo.ts`). Ofrece `anotar(d, texto, { frente, fecha, alguien, verdadera })`, `borrarTarea`, `vaciarHechas`, `marcar`, `cambiarTarea`, `moverTarea` y lo de frentes. **El mismo archivo** corre en el servidor (`require`) y en la pantalla (`window.OrgModelo`).
 - `pantallas/organizacion.html` + `organizacion.js` + `estilo.css`: la pantalla (antes `vista.ts` + `estilos.css`). Guarda con `PUT` después de cada cambio, de a uno y en orden.
 
-## Lo visual (por nombre genérico, nunca el look de un tema adentro)
+## Lo visual (Organización simple, 0.35)
 
-- **Colores:** `estilo.css` les pone nombre `--fr-*` a las variables generales de `comun/pantalla/estilo.css` (`--fondo`, `--acento`, `--verde`, `--violeta`, `--papel`, `--papel-2`, `--tinta`…). Letra decorativa: `--pincel`.
-- **Kanjis decorativos** con `SEK.icono(nombre)`: `icono-organizacion`, `icono-hoy`, `icono-bandeja`, `icono-sueltas-fondo`, `icono-sello-hecho`, `kanji-quien|importancia|rapidez|donde|fecha|frente`. Vacío = no se muestran.
-- **Íconos** (`icono-importancia-alta|media|baja`, `icono-rapida|lenta`, `icono-celu|compu|calle|sin-donde`, `icono-yo|delegar|con-alguien|flecha`, `icono-hecho|por-hacer|libre|punto|sueltas`): hoy van con respaldo de texto (■ ▲ ● ⚡ 📱 …). Si `SEK.icono` devuelve un `<svg>`, se usa ese.
-- **Eventos visuales** con `SEK.evento(nombre)`: `completar` (al marcar hecha), `aparecer` (al abrir una hoja), `logro` (no queda nada de hoy), `alerta` (falta clasificar algo).
+- Sin la cabecera de la app: arriba «陣 Organización», el lápiz ✏ (personalizar) y «Día 10 · jueves 3 de diciembre» (`SEK.v88.textoMini`). Nubes de tinta de fondo (`lluvia.js`, perfil `organizacion`).
+- Dos cajitas: «今 Hoy» (más ancha; roja si hay algo, verde «0 · todo listo ✓» si no; tocarla muestra solo lo de hoy) y «済 hecho» (%).
+- Sueltas en papel; cada tarea: círculo izquierdo (liso = anotada rápido, ↻ = suelta de verdad; se toca para cambiar), texto, círculo verde a la derecha (hecha). Abajo «✓ N hechas · Ver» y «🧹 Vaciar».
+- Frentes en filas finas: ícono, nombre en negrita, descripción en Pincel, «sigue: …» y «✓ N hechas», ensō chico.
+- Hoja de Anotar y hoja de una tarea: iguales, más juntas, en tiras con borde rojo (組 Frente en cuadros iguales, 日 Cuándo Hoy · Mañana · 📅 Elegir, 人 Quién «Necesito a alguien»). La de la tarea suma «Marcar hecha» arriba y «Borrar tarea» abajo.
+- Colores con variables `--fr-*` (de `comun/pantalla/estilo.css`), kanjis con `SEK.icono(nombre)` (con respaldo 今 済 組 日 人), eventos `completar`, `aparecer`, `logro`.
 
-## Decisiones que vienen del prototipo «Frentes» v14
+## Decisiones de Navil (maqueta paso a paso, 2026-12-02/03)
 
-- Bandeja sí; atajos de texto (#, @, ?) no.
-- Estados: solo Por hacer y Hecho. Las hechas van al Historial plegado.
-- Quién: Yo / Delegar («Navil → Facu») / Necesito a alguien («Navil ∞ Facu»).
-- «Hoy me toca a mí» = lo mío con fecha de hoy o vencida y no hecho. Se ven de 1 a 9 a la vez.
-- Sugerir frente: solo resalta, muestra por qué palabras, aprende si elegís otro, se puede apagar, nunca elige sola.
-- Sueltas: máximo 5 a la vista, no se finaliza ni se elimina.
-- Frentes: se eliminan con confirmación y Deshacer; al eliminar se borran sus tareas.
+- Sin Bandeja ni Clasificar: todo lo anotado cae en Sueltas; para pasarlo a un frente se toca la tarea.
+- Sin importancia, rapidez, dónde, ni «¿Qué significa cada ícono?» (información de más que frena). Delegar sale: queda «Necesito a alguien».
+- Sin «Hoy me toca a mí» ni «Todo / Me toca a mí»: la cajita «Hoy» hace de filtro.
+- Las hechas se esconden; «Vaciar» las borra (con Deshacer).
+- Frentes: se eliminan con confirmación y Deshacer; al eliminar se borran sus tareas. Sueltas no se finaliza ni se elimina.
+- Pendiente: repasar la hoja de cada frente abierto (quedó como antes, con lo nuevo de las tareas).
 
 ## Qué módulos usa
 
@@ -77,6 +79,6 @@ Ninguno. Solo `comun/`.
 
 ## Pendiente
 
-- La tira «Hoy me toca a mí» en la pantalla Hoy: la arma el módulo **dia** con `resumenHoy` y `marcarHecha`.
+- La tira «Hoy me toca a mí» en la pantalla Hoy la arma el módulo **dia** con `resumenHoy` y `marcarHecha` (sigue igual).
 - Íconos SVG y animaciones de los eventos: llegan con el módulo **temas** (que escuche `sek-evento`).
 - Widget de Organización en el APK (módulo **celular**). Exportar e importar solo Organización; vista semana; arrastrar para ordenar (hoy usa ↑↓).
