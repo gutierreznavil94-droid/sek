@@ -539,6 +539,7 @@
   }
 
   // ---------- Arranque ----------
+  document.body.classList.add('org-pagina') // el estilo sin cabecera es solo de esta página (Hoy también carga estilo.css)
   const marco = SEK.v88.montar({ activo: 'mas', companero: 'esquina' })
   let dia = ''
   SEK.api('/api/organizacion').then((r) => {

@@ -261,9 +261,10 @@
 @media (prefers-reduced-motion: reduce) { .fr *, .fr *::before, .fr *::after, .fr.fr-capas * { animation: none !important; transition: none !important; } }
 
 /* ---------- Organización simple (0.35) ---------- */
-/* Sin la cabecera de la app: «Día 10 ·» va adelante de la fecha y todo sube. */
-.app .cabecera, .app .dia-mini { display: none !important; }
-.app main.contenido { padding-top: calc(var(--arriba, env(safe-area-inset-top, 0px)) + 8px); position: relative; z-index: 1; }
+/* Sin la cabecera de la app: «Día 10 ·» va adelante de la fecha y todo sube.
+   Solo en la página de Organización (body.org-pagina): Hoy también carga este CSS para su tira. */
+.org-pagina .app .cabecera, .org-pagina .app .dia-mini { display: none !important; }
+.org-pagina .app main.contenido { padding-top: calc(var(--arriba, env(safe-area-inset-top, 0px)) + 8px); position: relative; z-index: 1; }
 .fr-fecha b { color: var(--fr-texto); }
 .fr-lapiz { width: 40px; min-height: 40px; justify-content: center; padding: 0 !important; font-size: 17px; }
 

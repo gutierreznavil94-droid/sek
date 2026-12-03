@@ -232,7 +232,12 @@ test('pantalla: organizacion.js se carga sin errores de nombres sin definir', ()
   const path = require('node:path')
   const codigo = fs.readFileSync(path.join(__dirname, 'pantallas', 'organizacion.js'), 'utf8')
   const SEK = { v88: { montar() {} }, api: () => new Promise(() => {}), mensaje() {} }
-  const ctx = { window: { OrgModelo: M }, SEK, document: { getElementById: () => null }, location: { search: '' }, URLSearchParams }
+  const ctx = { window: { OrgModelo: M }, SEK, document: { body: { classList: { add() {} } }, getElementById: () => null }, location: { search: '' }, URLSearchParams }
   ctx.window.SEK = SEK
   assert.doesNotThrow(() => vm.runInNewContext(codigo, ctx))
+})
+
+test('pantalla: esconder la cabecera es solo de Organización (Hoy también carga estilo.css)', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, 'pantallas', 'estilo.css'), 'utf8')
+  for (const linea of css.split('\n')) if (/\.cabecera|\.dia-mini|main\.contenido/.test(linea) && /[{]/.test(linea)) assert.match(linea, /^\.org-pagina /, linea)
 })
