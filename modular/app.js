@@ -20,13 +20,13 @@ const dia = require('./modulos/dia/rutas')
 const diaVentanilla = require('./modulos/dia/ventanilla')
 
 // Datos iniciales de cada cuenta nueva (una sola vez, al cargar app.js).
-sesion.alCrearCuenta.push((usuarioId) => cicloVentanilla.sembrar(usuarioId))
+sesion.alCrearCuenta.push((usuarioId, tx) => cicloVentanilla.sembrar(usuarioId, tx))
 const sueno = require('./modulos/sueno/rutas')
 const habitos = require('./modulos/habitos/rutas')
 const habitosVentanilla = require('./modulos/habitos/ventanilla')
 
 // Datos iniciales al crear una cuenta
-sesion.alCrearCuenta.push((id) => habitosVentanilla.sembrar(id))
+sesion.alCrearCuenta.push((id, tx) => habitosVentanilla.sembrar(id, tx))
 const comida = require('./modulos/comida/rutas')
 const comidaVentanilla = require('./modulos/comida/ventanilla')
 const temas = require('./modulos/temas/rutas')
@@ -38,8 +38,8 @@ const copia = require('./modulos/copia/rutas')
 const avisos = require('./modulos/avisos/rutas')
 
 // Datos iniciales al crear una cuenta.
-sesion.alCrearCuenta.push((id) => entrenoVentanilla.sembrar(id))
-sesion.alCrearCuenta.push((usuarioId) => diaVentanilla.sembrar(usuarioId))
+sesion.alCrearCuenta.push((id, tx) => entrenoVentanilla.sembrar(id, tx))
+sesion.alCrearCuenta.push((usuarioId, tx) => diaVentanilla.sembrar(usuarioId, tx))
 
 // dia escucha los avisos de ciclo, sueno y entreno (pilares) y usa lo que le conectan los módulos que llegan después.
 diaVentanilla.conectar({ planComida: comidaVentanilla.planDelDia, faltantesSeries: entrenoVentanilla.faltantesDelDia })

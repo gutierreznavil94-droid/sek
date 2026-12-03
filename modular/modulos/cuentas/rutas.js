@@ -30,4 +30,9 @@ module.exports = async function rutasCuentas(app) {
     await v.cambiarClave(pedido.usuario.id, pedido.body, leerCookie(pedido))
     return { ok: true }
   })
+  // Empezar de cero: borra todo y deja la cuenta como nueva. Pide { confirmar: 'empezar-de-cero' } para que no salga sin querer.
+  app.post('/api/cuentas/empezar-de-cero', {
+    ...conUsuario,
+    schema: { body: { type: 'object', required: ['confirmar'], properties: { confirmar: { type: 'string', enum: ['empezar-de-cero'] } } } },
+  }, async (pedido) => v.empezarDeCero(pedido.usuario.id, leerCookie(pedido)))
 }

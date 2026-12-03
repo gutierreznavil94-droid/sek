@@ -5,7 +5,7 @@
  * que se guarda en la base; salir la borra.
  */
 const crypto = globalThis.crypto
-const { una, consulta } = require('./base')
+const { una, consulta, transaccion } = require('./base')
 const { ahora } = require('./reloj')
 const config = require('./config')
 const { ErrorSek, sinSesion, datoInvalido } = require('./errores')
@@ -140,9 +140,29 @@ async function rutas(app) {
 }
 
 /**
+ * Empezar de cero (Navil, 0.41): borra TODO lo de la persona y la deja como recién creada, con el mismo id
+ * y la misma sesión (así el celu sigue entrando solo). Todo o nada: si algo falla, no se borra nada.
+ * Borrar la fila de `usuarios` limpia todas las tablas de todos los módulos, porque cada una la nombra con
+ * `REFERENCES usuarios(id) ON DELETE CASCADE` (lo revisa la prueba de cuentas). Después se vuelve a
+ * sembrar con `alCrearCuenta`, igual que una cuenta nueva.
+ */
+async function empezarDeCero(usuarioId, tokenQueQueda, tx = null) {
+  return transaccion(async (t) => {
+    const u = await una('SELECT id, nombre, email, clave_hash FROM usuarios WHERE id = $1', [usuarioId], t)
+    if (!u) throw new ErrorSek('No existe esa persona.', 404)
+    const s = tokenQueQueda ? await una('SELECT token, vence FROM sesiones WHERE token = $1 AND usuario_id = $2', [tokenQueQueda, usuarioId], t) : null
+    await consulta('DELETE FROM usuarios WHERE id = $1', [usuarioId], t)
+    await consulta('INSERT INTO usuarios (id, nombre, email, clave_hash, creado) VALUES ($1, $2, $3, $4, $5)', [u.id, u.nombre, u.email, u.clave_hash, ahora()], t)
+    if (s) await consulta('INSERT INTO sesiones (token, usuario_id, vence) VALUES ($1, $2, $3)', [s.token, usuarioId, s.vence], t)
+    for (const fn of alCrearCuenta) await fn(usuarioId, t)
+    return { ok: true }
+  }, tx)
+}
+
+/**
  * Lo que corre al crear una cuenta (cada módulo que necesite datos iniciales se anota desde app.js).
- * Ej.: `sesion.alCrearCuenta.push((id) => dia.sembrar(id))`.
+ * Ej.: `sesion.alCrearCuenta.push((id, tx) => dia.sembrar(id, tx))`. `tx` viene al empezar de cero (todo o nada).
  */
 const alCrearCuenta = []
 
-module.exports = { COOKIE, crearUsuario, entrar, salir, cambiarClave, crearSesion, usuarioDeToken, leerCookie, requiereUsuario, rutas, alCrearCuenta, hashear, claveCorrecta }
+module.exports = { COOKIE, crearUsuario, empezarDeCero, entrar, salir, cambiarClave, crearSesion, usuarioDeToken, leerCookie, requiereUsuario, rutas, alCrearCuenta, hashear, claveCorrecta }

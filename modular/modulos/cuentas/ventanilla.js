@@ -84,4 +84,14 @@ async function cambiarClave(usuarioId, { actual, nueva, repetir }, tokenQueQueda
   await anotar(usuarioId, 'cuentas', 'clave', {}, tx)
 }
 
-module.exports = { ZONAS, ajustes, guardar, cambiarClave }
+/**
+ * Empezar de cero (Más → 零, 0.41): borra TODO lo de la persona en todos los módulos y la deja como recién
+ * instalada (misma sesión). Todo o nada. Queda una sola línea en el historial nuevo.
+ */
+async function empezarDeCero(usuarioId, tokenQueQueda, tx = null) {
+  await datos.empezarDeCero(usuarioId, tokenQueQueda, tx)
+  await anotar(usuarioId, 'cuentas', 'empezar-de-cero', {}, tx)
+  return { ok: true }
+}
+
+module.exports = { ZONAS, ajustes, guardar, cambiarClave, empezarDeCero }

@@ -13,7 +13,7 @@
  */
 (function () {
   'use strict'
-  const VERSION = '0.40'
+  const VERSION = '0.41'
   const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
   const FASES = ['Disciplina', 'Constancia', 'Mi yo ideal']
@@ -132,6 +132,10 @@
     if (barra && window.SEK_PAPEL_MOJADO) window.SEK_PAPEL_MOJADO(barra.querySelector('.tema-papel-mojado'))
     // El compañero del tema (temas/companero.js): pasea en Hoy, quieto en una esquina en otras.
     if (companero && window.SEK_COMPANERO) window.SEK_COMPANERO({ lugar: companero })
+    // Aviso que dejó otra pantalla antes de cambiar de página (p. ej. «Empezaste de cero» de Más): se muestra una vez.
+    let pendiente = null
+    try { pendiente = localStorage.getItem('sek-aviso-pendiente'); localStorage.removeItem('sek-aviso-pendiente') } catch (e) { /* sin almacenamiento */ }
+    if (pendiente) setTimeout(() => avisar(pendiente, { tipo: 'ok', ms: 6000 }), 400)
 
     // Datos de la cabecera: el ciclo (ciclo) y los nombres de las fases (cuentas).
     const listo = Promise.all([

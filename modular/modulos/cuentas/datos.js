@@ -11,4 +11,6 @@ const leerAjustes = (usuarioId, tx) => ajustes.obtenerAjustes(usuarioId, tx)
 const escribirAjustes = (usuarioId, cambios, tx) => ajustes.guardarAjustes(usuarioId, cambios, tx)
 const cambiarClave = (usuarioId, actual, nueva, tokenQueQueda, tx) => sesion.cambiarClave(usuarioId, actual, nueva, tokenQueQueda, tx)
 
-module.exports = { leerAjustes, escribirAjustes, cambiarClave, INICIALES: ajustes.AJUSTES_INICIALES }
+const empezarDeCero = (usuarioId, tokenQueQueda, tx) => sesion.empezarDeCero(usuarioId, tokenQueQueda, tx)
+
+module.exports = { leerAjustes, escribirAjustes, cambiarClave, empezarDeCero, INICIALES: ajustes.AJUSTES_INICIALES }

@@ -6,7 +6,7 @@
 
 | Dirección | Archivos | Qué muestra |
 |---|---|---|
-| `/mas` | `mas.html` + `mas.js` | Solo lo que se **configura** (Navil, 0.22), en tres grupos de cuadros (lista `GRUPOS` de `mas.js`): **Tu camino** (Identidad, Atributos, Objetivos y fases), **Tu plan** (Mi horario, Contadores, Desafíos, Alarmas) y **La app** (Tema, Ajustes, Copia, Historial, Nuevo ciclo). Buscador (usa nombre, descripción y claves) y aviso de copia. Lo que ya se abre desde otra pantalla NO va acá: Metas (Hoy, Progreso), Sueño (barra), Nivel y XP (Progreso), Organización (Hoy), Mi código (Progreso), Comida (Hoy), Mis rutinas (mantener apretado el pilar Entrenamiento en Hoy) y Apps que te atrapan (⚙ de Juego, desde la 0.33). |
+| `/mas` | `mas.html` + `mas.js` | Solo lo que se **configura** (Navil, 0.22), en tres grupos de cuadros (lista `GRUPOS` de `mas.js`): **Tu camino** (Identidad, Atributos, Objetivos y fases), **Tu plan** (Mi horario, Contadores, Desafíos, Alarmas) y **La app** (Tema, Ajustes, Copia, Historial, Nuevo ciclo, **零 Empezar de cero**). Buscador (usa nombre, descripción y claves) y aviso de copia. Lo que ya se abre desde otra pantalla NO va acá: Metas (Hoy, Progreso), Sueño (barra), Nivel y XP (Progreso), Organización (Hoy), Mi código (Progreso), Comida (Hoy), Mis rutinas (mantener apretado el pilar Entrenamiento en Hoy) y Apps que te atrapan (⚙ de Juego, desde la 0.33). |
 | `/mas/historial` | `historial.html` + `historial.js` | Historial de cambios (lo que anotan los módulos con `comun/historial.js`), con filtros, como la v0.88.27. |
 | `/mas/ajustes` | `ajustes.html` + `ajustes.js` | Zona horaria, inicio de semana, límites de juego. |
 
@@ -17,6 +17,7 @@ Las pantallas usan `comun/v88.css` (estilo de la v0.88.27). La API de contraseñ
 - `GET /api/cuentas` → `{ usuario, ajustes, zonas }`
 - `PUT /api/cuentas/ajustes` → guarda los campos que vengan; devuelve `{ ajustes }`
 - `POST /api/cuentas/clave` `{ actual, nueva, repetir }`
+- `POST /api/cuentas/empezar-de-cero` `{ confirmar: 'empezar-de-cero' }` → borra todo y deja la cuenta como nueva (sin `confirmar` responde 400).
 - Salir usa `POST /api/sesion/salir` (de `comun/sesion.js`).
 
 ## Lo que ofrece su ventanilla
@@ -26,6 +27,7 @@ Las pantallas usan `comun/v88.css` (estilo de la v0.88.27). La API de contraseñ
 | `ajustes(usuarioId)` | Los ajustes completos de la persona. |
 | `guardar(usuarioId, cambios)` | Guarda solo los campos que maneja cuentas, revisando cada uno; si uno está mal no guarda nada. Anota en el historial `antes → después`. |
 | `cambiarClave(usuarioId, { actual, nueva, repetir }, tokenQueQueda)` | Pide la actual, mínimo 8 letras, y cierra las demás sesiones. |
+| `empezarDeCero(usuarioId, tokenQueQueda)` | Borra **todo** lo de la persona en todos los módulos y la deja como recién creada (vuelve a sembrar), con el mismo id y la misma sesión. Todo o nada. Anota `empezar-de-cero` en el historial nuevo. Usa `sesion.empezarDeCero` de `comun/`. |
 | `ZONAS` | Las zonas horarias que se ofrecen en la lista (se acepta cualquier zona válida). |
 
 Ningún otro módulo la necesita: cada uno lee sus ajustes con `comun/ajustes.js`. Todas aceptan `tx` opcional al final.
@@ -36,9 +38,15 @@ Campos que cambia (y sus límites): `zonaHoraria` (zona válida), `diaInicioSema
 
 No tiene tablas propias. Usa la tabla común `ajustes` y, para la contraseña, `sesion.cambiarClave` de `comun/` (que toca `usuarios` y `sesiones`). Su `datos.js` solo pasa por esas funciones de `comun/`. La migración `003-cuentas.sql` está vacía a propósito, para mantener los números.
 
+## Empezar de cero (0.41)
+
+Cuadro rojo **零 Empezar de cero** en Más → La app, al lado de Nuevo ciclo (Navil eligió: A dónde, B confirmar, A después). Abre una hoja con qué se borra, **«写 Copiar todo como texto antes»** (usa `/api/copia/exportar`) y un botón que hay que **mantener apretado 3 segundos** (se llena de rojo; si soltás antes no pasa nada). Al terminar: `POST /api/cuentas/empezar-de-cero`, borra lo guardado en el navegador menos la sesión (`sek_token`; así Hoy vuelve a programar las alarmas de entrada) y abre **Hoy** (que pide «Empezar mi ciclo») con el aviso «零 Empezaste de cero» (`sek-aviso-pendiente`, lo muestra `SEK.v88.montar`).
+
+Cómo borra: `DELETE FROM usuarios` y cada tabla de cada módulo se va sola por su `REFERENCES usuarios(id) ON DELETE CASCADE`; después vuelve a poner la persona y su sesión y corre `alCrearCuenta(id, tx)` (por eso esas funciones ahora reciben `tx`). Una prueba revisa que **toda** tabla con `usuario_id` tenga esa cascada: una tabla nueva sin ella hace fallar las pruebas. Otra prueba compara: después de empezar de cero, cada tabla tiene lo mismo que una cuenta recién creada.
+
 ## Historial
 
-Anota en `comun/historial.js` con módulo `cuentas`: tipo `ajustes` (qué campo, antes y después) y tipo `clave` (sin datos).
+Anota en `comun/historial.js` con módulo `cuentas`: tipo `ajustes` (qué campo, antes y después) y tipo `clave` (sin datos) y tipo `empezar-de-cero` (sin datos).
 
 ## Qué módulos usa
 
