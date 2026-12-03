@@ -43,6 +43,7 @@ Formato 1 + `formato_simple: 2` (las migraciones van en `normalizar()` → `simp
 Frente = { id, nombre, tipo?: 'sueltas', icono, color, sub?, nota?, movido: 'AAAA-MM-DD', tareas: Tarea[], finalizado? }
 Tarea  = { id, texto, estado: 'por_hacer' | 'hecho', quien: 'yo' | 'alguien', fecha?: 'AAAA-MM-DD',
            verdadera?: true,   // solo en Sueltas: suelta «de verdad» (círculo con ↻); sin esto = anotada rápido (círculo liso)
+           idea?: true,        // 💡 idea (0.37): sin fecha, no cuenta para Hoy, el avance ni el %
            creada: ms, hecha?: ms }
 ```
 
@@ -52,7 +53,7 @@ Sin `fecha` = libre.
 
 ## Archivos
 
-- `modelo.js`: las reglas (antes `modelo.ts`). Ofrece `anotar(d, texto, { frente, fecha, alguien, verdadera })`, `borrarTarea`, `vaciarHechas`, `marcar`, `cambiarTarea`, `moverTarea` y lo de frentes. **El mismo archivo** corre en el servidor (`require`) y en la pantalla (`window.OrgModelo`).
+- `modelo.js`: las reglas (antes `modelo.ts`). Ofrece `anotar(d, texto, { frente, fecha, alguien, verdadera, idea })`, `tareasDe`/`ideasDe`, `borrarTarea`, `vaciarHechas`, `marcar`, `cambiarTarea`, `moverTarea` y lo de frentes. **El mismo archivo** corre en el servidor (`require`) y en la pantalla (`window.OrgModelo`).
 - `pantallas/organizacion.html` + `organizacion.js` + `estilo.css`: la pantalla (antes `vista.ts` + `estilos.css`). Guarda con `PUT` después de cada cambio, de a uno y en orden.
 
 ## Lo visual (Organización simple, 0.35)
@@ -61,6 +62,8 @@ Sin `fecha` = libre.
 - Dos cajitas: «今 Hoy» (más ancha; roja si hay algo, verde «0 · todo listo ✓» si no; tocarla muestra solo lo de hoy) y «済 hecho» (%).
 - Sueltas en papel; cada tarea: círculo izquierdo (liso = anotada rápido, ↻ = suelta de verdad; se toca para cambiar), texto, círculo verde a la derecha (hecha). Abajo «✓ N hechas · Ver» y «🧹 Vaciar».
 - Frentes en filas finas: ícono, nombre en negrita, descripción en Pincel, «sigue: …» y «✓ N hechas», ensō chico.
+- Ideas (0.37): botoncito 💡 a la derecha del texto en las dos hojas; prendido esconde «Cuándo». En la lista van juntas abajo en «💡 Ideas · N» (se despliega), con 💡 en lugar de los círculos; en los frentes «💡 N ideas». Al tocar una idea: «Convertir en tarea».
+- Suelta de verdad (↻) en la hoja: se esconde «Frente» (quedan Cuándo y Quién).
 - Hoja de Anotar y hoja de una tarea: iguales, más juntas, en tiras con borde rojo (組 Frente en cuadros iguales, 日 Cuándo Hoy · Mañana · 📅 Elegir, 人 Quién «Necesito a alguien»). La de la tarea suma «Marcar hecha» arriba y «Borrar tarea» abajo.
 - Colores con variables `--fr-*` (de `comun/pantalla/estilo.css`), kanjis con `SEK.icono(nombre)` (con respaldo 今 済 組 日 人), eventos `completar`, `aparecer`, `logro`.
 

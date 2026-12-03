@@ -116,7 +116,7 @@
     let datos = M.datosIniciales(hoyDe())
     let listo = false
     const ui =
-      { editando: false, abierto: null, soloHoy: false, verHechas: {}, anota: {}, confirmar: null }
+      { editando: false, abierto: null, soloHoy: false, verHechas: {}, verIdeas: {}, anota: {}, confirmar: null }
     const pila = []
 
     // Raíz en el lugar, y una capa aparte en <body> para la hoja, el «+» y el aviso (así nada los tapa).
@@ -181,6 +181,8 @@
 
     function tareaHTML(f, t) {
       const hoy = hoyDe()
+      if (t.idea) return `<div class="fr-tarea fr-idea"><span class="fr-idea-ic" aria-hidden="true">💡</span>
+        <div class="fr-tx" data-ficha="${esc(f.id)}|${esc(t.id)}" role="button" tabindex="0"><span>${esc(t.texto)}</span>${t.quien === 'alguien' ? `<small class="fr-sub"><span class="fr-resp fr-lazo">${T.I('icono-con-alguien')} necesito a alguien</span></small>` : ''}</div></div>`
       const hecho = t.estado === 'hecho'
       const meToca = M.toca(t, hoy)
       const sub = [t.quien === 'alguien' ? `<span class="fr-resp fr-lazo">${T.I('icono-con-alguien')} necesito a alguien</span>` : '', t.fecha && !hecho ? `<span class="${meToca ? 'fr-vence' : ''}">${M.cuando(t.fecha, hoy)}</span>` : ''].filter(Boolean).join(' · ')
@@ -190,9 +192,17 @@
         ${okHTML(f, t)}</div>`
     }
 
+    /** «💡 Ideas · N», juntas abajo; se despliegan al tocar. */
+    function ideasHTML(f) {
+      const I = M.ideasDe(f)
+      if (!I.length) return ''
+      const ver = !!ui.verIdeas[f.id]
+      return `<div class="fr-ideas"><button type="button" class="fr-ideas-cab" data-verideas="${esc(f.id)}" aria-expanded="${ver}">💡 Ideas · ${I.length}<span aria-hidden="true">${ver ? '▴' : '▾'}</span></button>${ver ? `<div class="fr-s-lista">${I.map((t) => tareaHTML(f, t)).join('')}</div>` : ''}</div>`
+    }
+
     /** «✓ 2 hechas · Ver» y «🧹 Vaciar», abajo de cada lista. */
     function hechasHTML(f) {
-      const n = f.tareas.filter((t) => t.estado === 'hecho').length
+      const n = M.tareasDe(f).filter((t) => t.estado === 'hecho').length
       if (!n) return ''
       const ver = !!ui.verHechas[f.id]
       return `<div class="fr-hechas"><button type="button" data-verhechas="${esc(f.id)}">✓ ${n} ${n === 1 ? 'hecha' : 'hechas'} · <u>${ver ? 'Ocultar' : 'Ver'}</u></button><button type="button" data-vaciar="${esc(f.id)}">🧹 Vaciar</button></div>`
@@ -230,20 +240,21 @@
       const fs = visibles.filter((f) => f.tipo !== 'sueltas')
       let h = ''
       if (SU) {
-        const ts = (solo ? SU.tareas.filter((t) => M.toca(t, hoy)) : SU.tareas.filter((t) => t.estado !== 'hecho')).sort((a, b) => (a.fecha ?? '9').localeCompare(b.fecha ?? '9'))
-        const hechas = !solo && ui.verHechas[SU.id] ? SU.tareas.filter((t) => t.estado === 'hecho') : []
+        const ts = (solo ? SU.tareas.filter((t) => M.toca(t, hoy)) : M.tareasDe(SU).filter((t) => t.estado !== 'hecho')).sort((a, b) => (a.fecha ?? '9').localeCompare(b.fecha ?? '9'))
+        const hechas = !solo && ui.verHechas[SU.id] ? M.tareasDe(SU).filter((t) => t.estado === 'hecho') : []
         const kj = T.K('icono-sueltas-fondo')
         h += `<section class="fr-sueltas" data-abrir="${SU.id}" role="button" tabindex="0" aria-label="Sueltas: ${ts.length} cosas sin proyecto">${kj ? `<span class="fr-kj fr-s-kj" aria-hidden="true">${kj}</span>` : ''}
           <div class="fr-s-cab"><span class="fr-s-ic">${T.I('icono-sueltas')}</span><span class="fr-s-nom">${esc(SU.nombre)}<small>cosas sin proyecto · ${ts.length}</small></span></div>
-          <div class="fr-s-lista">${ts.length ? ts.slice(0, M.LIMITE_SUELTAS).map((t) => tareaHTML(SU, t)).join('') : '<p class="fr-s-vacio">Nada suelto. Volá libre.</p>'}${hechas.map((t) => tareaHTML(SU, t)).join('')}</div>${ts.length > M.LIMITE_SUELTAS ? `<div class="fr-s-mas">+${ts.length - M.LIMITE_SUELTAS} más</div>` : ''}${solo ? '' : hechasHTML(SU)}</section>`
+          <div class="fr-s-lista">${ts.length ? ts.slice(0, M.LIMITE_SUELTAS).map((t) => tareaHTML(SU, t)).join('') : '<p class="fr-s-vacio">Nada suelto. Volá libre.</p>'}${hechas.map((t) => tareaHTML(SU, t)).join('')}</div>${ts.length > M.LIMITE_SUELTAS ? `<div class="fr-s-mas">+${ts.length - M.LIMITE_SUELTAS} más</div>` : ''}${solo ? '' : ideasHTML(SU) + hechasHTML(SU)}</section>`
       }
       if (!fs.length && !SU) h = '<div class="fr-vacio">Nada para hoy. Tocá la cajita «Hoy» para ver todo.</div>'
       else {
         h += '<div class="fr-grid">' + fs.map((f) => {
           const p = M.proxima(f, hoy)
-          const nh = f.tareas.filter((t) => t.estado === 'hecho').length
+          const nh = M.tareasDe(f).filter((t) => t.estado === 'hecho').length
+          const ni = M.ideasDe(f).length
           return `<div class="fr-frente" role="button" tabindex="0" style="--c:${esc(f.color)}" data-abrir="${esc(f.id)}">
-            <div class="fr-f-cab"><span class="fr-f-ic">${icoFrente(T, f)}</span><span class="fr-f-nom"><span class="fr-f-ln"><span class="fr-f-tt">${esc(f.nombre)}</span><span class="fr-f-ds">${esc(f.sub || '')}</span></span><span class="fr-f-sg">sigue: ${p ? esc(p.texto) : 'todo hecho'}${nh ? ` · <span class="fr-f-ok">✓ ${nh} ${nh === 1 ? 'hecha' : 'hechas'}</span>` : ''}</span></span>${enso(M.avance(f), f.color)}<span class="fr-mover"><button data-mover="${esc(f.id)}|-1" aria-label="Subir ${esc(f.nombre)}">↑</button><button data-mover="${esc(f.id)}|1" aria-label="Bajar ${esc(f.nombre)}">↓</button></span></div></div>`
+            <div class="fr-f-cab"><span class="fr-f-ic">${icoFrente(T, f)}</span><span class="fr-f-nom"><span class="fr-f-ln"><span class="fr-f-tt">${esc(f.nombre)}</span><span class="fr-f-ds">${esc(f.sub || '')}</span></span><span class="fr-f-sg">sigue: ${p ? esc(p.texto) : 'todo hecho'}${nh ? ` · <span class="fr-f-ok">✓ ${nh} ${nh === 1 ? 'hecha' : 'hechas'}</span>` : ''}${ni ? ` · <span class="fr-f-idea">💡 ${ni} ${ni === 1 ? 'idea' : 'ideas'}</span>` : ''}</span></span>${enso(M.avance(f), f.color)}<span class="fr-mover"><button data-mover="${esc(f.id)}|-1" aria-label="Subir ${esc(f.nombre)}">↑</button><button data-mover="${esc(f.id)}|1" aria-label="Bajar ${esc(f.nombre)}">↓</button></span></div></div>`
         }).join('') + (ui.editando ? '<button class="fr-nuevo-frente" data-nuevofrente>+ Nuevo frente</button>' : '') + '</div>'
       }
       const A = datos.archivados
@@ -271,19 +282,24 @@
       const frentes = fs.length ? `<div class="fr-cuadros">${fs.map((f) => `<button type="button" class="fr-cuadro" style="--c:${esc(f.color)}" data-elegir="${esc(f.id)}" aria-pressed="${sel.frente === f.id}"><span class="fr-cu-ic">${icoFrente(T, f)}</span><span class="fr-cu-n">${esc(f.nombre)}</span></button>`).join('')}</div>` : '<p class="fr-ayuda">Todavía no hay frentes. Se crean con el lápiz ✏.</p>'
       const fecha = `<div class="fr-botones3"><button type="button" class="fr-boton" data-cuando="${hoy}" aria-pressed="${sel.fecha === hoy}">Hoy</button><button type="button" class="fr-boton" data-cuando="${man}" aria-pressed="${sel.fecha === man}">Mañana</button><label class="fr-boton fr-elegir" aria-pressed="${!!otra}">📅 <span>${otra ? esc(M.cuando(otra, hoy)) : 'Elegir'}</span><input type="date" data-cuando-otra value="${esc(otra)}" aria-label="Elegir fecha"></label></div>`
       const quien = `<div class="fr-quien"><button type="button" class="fr-boton" data-alguien aria-pressed="${!!sel.alguien}">${T.I('icono-con-alguien')} Necesito a alguien</button><span class="fr-ayuda">si no, la hacés vos</span></div>`
-      return tira('frente', '組', 'Frente', frentes) + tira('fecha', '日', 'Cuándo', fecha) + tira('quien', '人', 'Quién', quien)
+      // Suelta de verdad (↻): no va a ningún frente, se esconde «Frente». Idea (💡): no lleva fecha, se esconde «Cuándo».
+      return (sel.verdadera ? '' : tira('frente', '組', 'Frente', frentes)) + (sel.idea ? '' : tira('fecha', '日', 'Cuándo', fecha)) + tira('quien', '人', 'Quién', quien)
     }
+
+    /** Botoncito 💡 a la derecha de lo que escribís: se prende y se apaga. */
+    const ideaBtn = (on) => `<button type="button" class="fr-idea-btn" data-idea aria-pressed="${!!on}" aria-label="${on ? 'Es una idea. Tocá para que sea tarea' : 'Marcar como idea'}">💡</button>`
 
     function hojaFrente(f) {
       const hoy = hoyDe()
       hojaIn.classList.remove('fr-junta')
-      const pend = f.tareas.filter((t) => t.estado !== 'hecho').sort((a, b) => (M.toca(b, hoy) ? 1 : 0) - (M.toca(a, hoy) ? 1 : 0))
-      const hechas = ui.verHechas[f.id] ? f.tareas.filter((t) => t.estado === 'hecho') : []
+      const pend = M.tareasDe(f).filter((t) => t.estado !== 'hecho').sort((a, b) => (M.toca(b, hoy) ? 1 : 0) - (M.toca(a, hoy) ? 1 : 0))
+      const hechas = ui.verHechas[f.id] ? M.tareasDe(f).filter((t) => t.estado === 'hecho') : []
       const kj = T.K('icono-sueltas-fondo')
       hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab"><span class="fr-f-ic" style="--c:${esc(f.color)}">${icoFrente(T, f)}</span><h3>${ui.editando && f.tipo !== 'sueltas' ? `<input class="fr-linea fr-nombre" data-nombre-frente="${esc(f.id)}" value="${esc(f.nombre)}" aria-label="Nombre del frente">` : esc(f.nombre)}</h3>${f.tipo === 'sueltas' ? (kj ? `<span class="fr-kj fr-sombra fr-sec-kj" aria-hidden="true">${kj}</span>` : '') : enso(M.avance(f), f.color)}<button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
         ${ui.editando && f.tipo !== 'sueltas' ? `<div class="fr-grupo"><span class="fr-etq">Descripción</span><input class="fr-linea fr-mini" data-sub-frente="${esc(f.id)}" value="${esc(f.sub || '')}" placeholder="Una frase corta" aria-label="Descripción del frente"><span class="fr-etq">Color</span><div class="fr-chips">${M.COLORES.map((c) => `<button class="fr-swatch" style="--c:${c}" data-color="${esc(f.id)}|${c}" aria-pressed="${c === f.color}" aria-label="Color ${c}"></button>`).join('')}</div><span class="fr-etq">Ícono</span><div class="fr-chips">${M.ICONOS_FRENTE.map((e) => `<button class="fr-chip" data-icono="${esc(f.id)}|${e}" aria-pressed="${e === f.icono}">${e}</button>`).join('')}</div></div>` : ''}
         <form class="fr-agregar" data-agregar="${esc(f.id)}" autocomplete="off"><input class="fr-linea" name="texto" placeholder="${f.tipo === 'sueltas' ? 'Agregar algo suelto…' : 'Agregar una parte o tarea…'}" aria-label="Nueva tarea en ${esc(f.nombre)}"><button class="fr-primario" type="submit">Agregar</button></form>
         ${pend.length || hechas.length ? `<div class="fr-grupo"><span class="fr-etq">Por hacer · ${pend.length}</span>${pend.map((t) => tareaHTML(f, t)).join('')}${hechas.map((t) => tareaHTML(f, t)).join('')}</div>` : ''}
+        ${ideasHTML(f)}
         ${hechasHTML(f)}
         <div class="fr-grupo"><span class="fr-etq">Nota rápida</span><textarea class="fr-nota" data-nota="${esc(f.id)}" placeholder="Algo para acordarte de este frente…">${esc(f.nota || '')}</textarea></div>
         ${f.tipo === 'sueltas' ? '' : `<div class="fr-acc-f">${f.finalizado ? `<button class="fr-secundario" data-reabrir="${esc(f.id)}">Reabrir frente</button>` : `<button class="fr-secundario" data-finalizar="${esc(f.id)}">${T.I('icono-hecho')} Finalizar frente</button>`}<span class="fr-acc-elim">${confirmarHTML(f) || `<button class="fr-peligro" data-eliminar="${esc(f.id)}">✕ Eliminar frente</button>`}</span></div>`}`
@@ -294,12 +310,12 @@
       if (!x) { cerrar(); return }
       const { f, t } = x
       hojaIn.classList.add('fr-junta')
-      const sel = { frente: f.tipo === 'sueltas' ? '' : f.id, fecha: t.fecha || '', alguien: t.quien === 'alguien' }
+      const sel = { frente: f.tipo === 'sueltas' ? '' : f.id, fecha: t.fecha || '', alguien: t.quien === 'alguien', verdadera: f.tipo === 'sueltas' && !!t.verdadera, idea: !!t.idea }
       hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab"><button class="fr-volver" data-abrir="${esc(f.id)}">← ${icoFrente(T, f)} ${esc(f.nombre)}</button><span style="flex:1"></span><button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
-        <div class="fr-linea-t">${tipoHTML(f, t, true)}<input class="fr-linea" data-ficha-texto="${esc(f.id)}|${esc(t.id)}" value="${esc(t.texto)}" aria-label="Texto de la tarea"></div>
-        ${t.estado === 'hecho' ? `<button class="fr-secundario fr-marcar" data-set="estado|por_hacer">${T.I('icono-por-hacer')} Volver a por hacer</button>` : `<button class="fr-primario fr-marcar" data-set="estado|hecho">${T.I('icono-hecho')} Marcar hecha</button>`}
+        <div class="fr-linea-t">${tipoHTML(f, t, true)}<input class="fr-linea" data-ficha-texto="${esc(f.id)}|${esc(t.id)}" value="${esc(t.texto)}" aria-label="Texto de la tarea">${ideaBtn(t.idea)}</div>
+        ${t.idea ? '<button class="fr-primario fr-marcar" data-convertir>Convertir en tarea</button>' : t.estado === 'hecho' ? `<button class="fr-secundario fr-marcar" data-set="estado|por_hacer">${T.I('icono-por-hacer')} Volver a por hacer</button>` : `<button class="fr-primario fr-marcar" data-set="estado|hecho">${T.I('icono-hecho')} Marcar hecha</button>`}
         ${tirasHTML(sel)}
-        <button type="button" class="fr-borrar" data-borrar>🗑 Borrar tarea</button>`
+        <button type="button" class="fr-borrar" data-borrar>🗑 Borrar ${t.idea ? 'idea' : 'tarea'}</button>`
     }
 
     function hojaAnotar() {
@@ -308,9 +324,9 @@
       const tTemp = { verdadera: A.verdadera }
       hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab"><h3>Anotar</h3><button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
         <form class="fr-grupo" data-anotar-form autocomplete="off">
-        <div class="fr-linea-t">${A.frente ? '<span class="fr-tipo fr-tipo-g fr-tipo-no" aria-hidden="true"></span>' : tipoHTML({ id: '', tipo: 'sueltas' }, { id: 'nueva', ...tTemp }, true)}<input class="fr-linea" name="texto" value="${esc(A.texto || '')}" placeholder="Escribí y listo…" aria-label="Qué hay que hacer"></div>
+        <div class="fr-linea-t">${A.frente ? '<span class="fr-tipo fr-tipo-g fr-tipo-no" aria-hidden="true"></span>' : tipoHTML({ id: '', tipo: 'sueltas' }, { id: 'nueva', ...tTemp }, true)}<input class="fr-linea" name="texto" value="${esc(A.texto || '')}" placeholder="${A.idea ? 'Tu idea…' : 'Escribí y listo…'}" aria-label="Qué hay que hacer">${ideaBtn(A.idea)}</div>
         ${tirasHTML(A)}
-        <button class="fr-primario" type="submit">Anotar</button></form>`
+        <button class="fr-primario" type="submit">${A.idea ? 'Guardar idea' : 'Anotar'}</button></form>`
       setTimeout(() => (hojaIn.querySelector('input[name="texto"]'))?.focus(), 250)
     }
 
@@ -379,6 +395,7 @@
         if (campo === 'fecha') A.fecha = A.fecha === valor ? '' : valor
         if (campo === 'fechaOtra') A.fecha = valor
         if (campo === 'alguien') A.alguien = !A.alguien
+        if (campo === 'idea') A.idea = !A.idea
         hojaAnotar()
         return
       }
@@ -395,7 +412,7 @@
         if (ok) toast('Movida a ' + fr(destino)?.nombre)
         return
       }
-      const cambios = campo === 'alguien' ? { quien: x.t.quien === 'alguien' ? 'yo' : 'alguien' }
+      const cambios = campo === 'idea' ? { idea: !x.t.idea } : campo === 'alguien' ? { quien: x.t.quien === 'alguien' ? 'yo' : 'alguien' }
         : campo === 'fecha' ? { fecha: x.t.fecha === valor ? '' : valor } : { fecha: valor }
       let t = null
       cambio(() => { t = M.cambiarTarea(datos, fid, tid, cambios, hoy) })
@@ -414,9 +431,18 @@
       if (d.ciclo) { ev.stopPropagation(); const [f, t] = d.ciclo.split('|'); const x = M.buscarTarea(datos, f, t); if (x) setEstado(f, t, x.t.estado === 'hecho' ? 'por_hacer' : 'hecho', b.closest('.fr-tarea')); return }
       if (d.tipo !== undefined) {
         ev.stopPropagation()
-        if (ui.abierto === 'anotar') { ui.anota.verdadera = !ui.anota.verdadera; ui.anota.texto = hojaIn.querySelector('input[name="texto"]')?.value || ''; hojaAnotar(); return }
+        if (ui.abierto === 'anotar') { ui.anota.verdadera = !ui.anota.verdadera; if (ui.anota.verdadera) ui.anota.frente = ''; ui.anota.texto = hojaIn.querySelector('input[name="texto"]')?.value || ''; hojaAnotar(); return }
         const [f, t] = d.tipo.split('|'); const x = M.buscarTarea(datos, f, t)
         if (x) cambio(() => M.cambiarTarea(datos, f, t, { verdadera: !x.t.verdadera }, hoy))
+        return
+      }
+      if (d.verideas) { ev.stopPropagation(); ui.verIdeas[d.verideas] = !ui.verIdeas[d.verideas]; todo(); return }
+      if ('idea' in d) { elegirEnTiras('idea'); return }
+      if ('convertir' in d) {
+        if (!ui.abierto?.startsWith('t:')) return
+        const [fid, tid] = ui.abierto.slice(2).split('|')
+        cambio(() => M.cambiarTarea(datos, fid, tid, { idea: false }, hoy))
+        toast('Ahora es tarea: ponele fecha si querés')
         return
       }
       if (d.verhechas) { ev.stopPropagation(); ui.verHechas[d.verhechas] = !ui.verHechas[d.verhechas]; todo(); return }
@@ -481,11 +507,11 @@
         setTimeout(() => (hojaIn.querySelector('input[name="texto"]'))?.focus(), 30)
       } else {
         const A = ui.anota
-        cambio(() => { r = M.anotar(datos, tx, { frente: A.frente, fecha: A.fecha, alguien: A.alguien, verdadera: A.verdadera }, hoy) })
+        cambio(() => { r = M.anotar(datos, tx, { frente: A.verdadera ? '' : A.frente, fecha: A.fecha, alguien: A.alguien, verdadera: A.verdadera, idea: A.idea }, hoy) })
         ui.anota = {}
         hojaAnotar()
       }
-      if (r) { avisar('tarea.creada', { frente: r.f, tarea: r.t }); toast('Anotada en ' + r.f.nombre) }
+      if (r) { avisar('tarea.creada', { frente: r.f, tarea: r.t }); toast((r.t.idea ? 'Idea guardada en ' : 'Anotada en ') + r.f.nombre) }
     }
 
     function alCambiar(ev) {

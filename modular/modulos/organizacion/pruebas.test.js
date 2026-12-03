@@ -47,6 +47,26 @@ test('modelo: Anotar va directo a Sueltas (o al frente elegido), con fecha, «ne
   assert.equal(v.t.verdadera, undefined)
 })
 
+test('modelo: las ideas no llevan fecha ni cuentan para Hoy, el avance ni el %; se convierten en tarea', () => {
+  const d = M.datosIniciales(HOY)
+  const i = M.anotar(d, 'Widget de tareas', { idea: true, fecha: HOY, frente: 'personal', alguien: true }, HOY)
+  assert.equal(i.t.idea, true)
+  assert.equal(i.t.fecha, undefined)
+  assert.equal(i.t.quien, 'alguien')
+  M.anotar(d, 'Llamar', { frente: 'personal', fecha: HOY }, HOY)
+  assert.equal(M.ideasDe(d.frentes[1]).length, 1)
+  assert.equal(M.tareasDe(d.frentes[1]).length, 1)
+  assert.equal(M.resumen(d, HOY).total, 1)
+  i.t.fecha = HOY
+  assert.equal(M.toca(i.t, HOY), false)
+  M.cambiarTarea(d, 'personal', i.t.id, { idea: false, fecha: HOY }, HOY)
+  assert.equal(i.t.idea, undefined)
+  assert.equal(i.t.fecha, HOY)
+  assert.equal(M.resumen(d, HOY).total, 2, 'ya cuenta como tarea')
+  M.cambiarTarea(d, 'personal', i.t.id, { idea: true }, HOY)
+  assert.equal(i.t.fecha, undefined, 'pasar a idea le saca la fecha')
+})
+
 test('modelo: borrar una tarea y vaciar las hechas de un frente', () => {
   const d = M.datosIniciales(HOY)
   d.frentes[1].tareas.push(tarea('a', { estado: 'hecho' }), tarea('b', { estado: 'hecho' }), tarea('c'))

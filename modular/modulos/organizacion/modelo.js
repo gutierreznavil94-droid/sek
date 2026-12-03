@@ -119,6 +119,8 @@
       if (t.quien === 'delegar') t.quien = 'alguien'
       if (t.quien !== 'yo' && t.quien !== 'alguien') t.quien = 'yo'
       if (t.verdadera !== true) delete t.verdadera
+      if (t.idea !== true) delete t.idea
+      else delete t.fecha
     }
   }
 
@@ -134,7 +136,7 @@
 
   /** «Hoy me toca a mí»: lo mío, con fecha de hoy o vencida, y no hecho. */
   function toca(t, hoy) {
-    return t.estado !== 'hecho' && (t.quien || 'yo') === 'yo' && !!t.fecha && t.fecha <= hoy
+    return !t.idea && t.estado !== 'hecho' && (t.quien || 'yo') === 'yo' && !!t.fecha && t.fecha <= hoy
   }
 
   function meToca(d, hoy) {
@@ -143,19 +145,24 @@
     return r.sort((a, b) => (a.t.fecha < b.t.fecha ? -1 : a.t.fecha > b.t.fecha ? 1 : 0))
   }
 
+  /** Las ideas no son tareas: no cuentan para el avance, Hoy ni el %. */
+  const tareasDe = (f) => f.tareas.filter((t) => !t.idea)
+  const ideasDe = (f) => f.tareas.filter((t) => t.idea)
+
   function avance(f) {
-    return f.tareas.length ? Math.round((100 * f.tareas.filter((t) => t.estado === 'hecho').length) / f.tareas.length) : 0
+    const ts = tareasDe(f)
+    return ts.length ? Math.round((100 * ts.filter((t) => t.estado === 'hecho').length) / ts.length) : 0
   }
 
   /** Lo que sigue en un frente: primero lo que toca hoy, después lo que tiene fecha, después el resto. */
   function proxima(f, hoy) {
     const peso = (t) => (toca(t, hoy) ? 0 : t.fecha ? 1 : 2)
-    return f.tareas.filter((t) => t.estado !== 'hecho').sort((a, b) => peso(a) - peso(b) || (a.fecha || '9').localeCompare(b.fecha || '9'))[0]
+    return tareasDe(f).filter((t) => t.estado !== 'hecho').sort((a, b) => peso(a) - peso(b) || (a.fecha || '9').localeCompare(b.fecha || '9'))[0]
   }
 
   function resumen(d, hoy) {
-    const total = d.frentes.reduce((a, f) => a + f.tareas.length, 0)
-    const hechas = d.frentes.reduce((a, f) => a + f.tareas.filter((t) => t.estado === 'hecho').length, 0)
+    const total = d.frentes.reduce((a, f) => a + tareasDe(f).length, 0)
+    const hechas = d.frentes.reduce((a, f) => a + tareasDe(f).filter((t) => t.estado === 'hecho').length, 0)
     return { meToca: meToca(d, hoy).length, bandeja: d.bandeja.length, hechas, total, porcentaje: total ? Math.round((100 * hechas) / total) : 0 }
   }
 
@@ -172,14 +179,15 @@
 
   /**
    * Anotar (el + verde): la tarea va directo al frente elegido, o a Sueltas.
-   * op: { frente?, fecha?: 'AAAA-MM-DD', alguien?: true, verdadera?: true (suelta de verdad, ↻) }
+   * op: { frente?, fecha?: 'AAAA-MM-DD', alguien?: true, verdadera?: true (suelta de verdad, ↻), idea?: true (💡, sin fecha) }
    */
   function anotar(d, texto, op = {}, hoy) {
     const tx = String(texto || '').trim()
     if (!tx) return null
     const f = (op.frente && d.frentes.find((x) => x.id === op.frente)) || d.frentes.find((x) => x.tipo === 'sueltas')
     const t = { id: nuevoId(), texto: tx, estado: 'por_hacer', quien: op.alguien ? 'alguien' : 'yo', creada: Date.now() }
-    if (op.fecha) t.fecha = op.fecha
+    if (op.idea) t.idea = true
+    else if (op.fecha) t.fecha = op.fecha
     if (op.verdadera && f.tipo === 'sueltas') t.verdadera = true
     f.tareas.push(t)
     if (hoy) f.movido = hoy
@@ -212,7 +220,7 @@
     return x.t
   }
 
-  const CAMPOS_TAREA = ['texto', 'quien', 'fecha', 'verdadera']
+  const CAMPOS_TAREA = ['texto', 'quien', 'fecha', 'verdadera', 'idea']
 
   /** Cambia campos de una tarea. Un valor vacío ('' o undefined o false) borra el campo (sin fecha = libre). */
   function cambiarTarea(d, fid, tid, cambios, hoy) {
@@ -225,6 +233,7 @@
       else x.t[k] = v
     }
     if (x.t.quien !== 'alguien') x.t.quien = 'yo'
+    if (x.t.idea) delete x.t.fecha
     delete x.t.quienNombre
     x.f.movido = hoy
     return x.t
@@ -301,7 +310,7 @@
     LIMITE_SUELTAS, COLORES, ICONOS_FRENTE,
     diaLocal, sumarDias, diasEntre, cuando, nuevoId,
     datosIniciales, normalizar,
-    buscarFrente, buscarTarea, toca, meToca, avance, proxima, resumen, recienHechas,
+    buscarFrente, buscarTarea, toca, meToca, tareasDe, ideasDe, avance, proxima, resumen, recienHechas,
     anotar, borrarTarea, vaciarHechas, marcar, cambiarTarea, moverTarea,
     nuevoFrente, cambiarFrente, finalizarFrente, reabrirFrente, eliminarFrente, moverFrente, cambiarLimite,
   }

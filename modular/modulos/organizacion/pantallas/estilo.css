@@ -333,3 +333,13 @@
 .fr-quien { display: flex; gap: 8px; align-items: center; }
 .fr-quien .fr-ayuda { font-size: 12px; }
 .fr-borrar { align-self: center; min-height: 40px; font-size: 13px; color: var(--fr-texto-3); }
+
+/* Ideas (0.37): 💡 en lugar de los círculos, juntas abajo y desplegables */
+.fr-idea { border: 1px solid color-mix(in srgb, var(--fr-aviso) 45%, transparent); }
+.fr-idea-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; font-size: 19px; }
+.fr-ideas { margin-top: 8px; }
+.fr-ideas-cab { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 4px !important; font-weight: 750; font-size: 14.5px; color: var(--fr-texto-2); }
+.fr-ideas .fr-s-lista { margin-top: 4px; }
+.fr-f-idea { color: var(--fr-aviso); }
+.fr-idea-btn { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; border: 1px solid rgba(255, 255, 255, .16) !important; background: rgba(255, 255, 255, .045) !important; filter: grayscale(.8); opacity: .75; }
+.fr-idea-btn[aria-pressed="true"] { border-color: var(--fr-aviso) !important; background: color-mix(in srgb, var(--fr-aviso) 22%, transparent) !important; filter: none; opacity: 1; }
