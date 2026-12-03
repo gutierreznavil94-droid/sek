@@ -480,12 +480,12 @@
     const L = o.limite || 3
     const m = o.tareas || []
     el.innerHTML = `<div class="fr fr-solo-tira"><section class="fr-hoy fr-hoy-chica"><div class="fr-hoy-cab"><span class="fr-kj fr-sombra" aria-hidden="true">陣</span><h2 class="fr-subr">Hoy me toca a mí</h2><span class="fr-etq">${m.length ? `${m.length} en total` : ''}</span><a class="fr-pill fr-ver" href="/organizacion">Organización ›</a></div>
-      <div class="fr-tira">${m.length ? m.slice(0, L).map((x, i) => `<div class="fr-chip-tarea" style="--c:${esc(x.frente.color || '')}"><div class="fr-txt"><div class="fr-de"><span>${esc(x.frente.kanji || '')}</span>${esc(x.frente.nombre)}</div><div class="fr-t">${esc(x.tarea.texto)}</div></div><button class="fr-btn-ok" data-i="${i}" aria-label="Marcar hecha: ${esc(x.tarea.texto)}">済</button></div>`).join('') + (m.length > L ? `<a class="fr-mas" href="/organizacion">+${m.length - L} más</a>` : '') : `<div class="fr-vacio">Nada te toca hoy${o.bandeja ? ` · ${o.bandeja} en la Bandeja` : ''}.</div>`}</div></section></div>`
+      <div class="fr-mini-lista">${m.length ? m.slice(0, L).map((x, i) => `<div class="fr-tarea fr-pendiente fr-mini-fila"><div class="fr-tx"><span>${esc(x.tarea.texto)}</span><small class="fr-sub">${esc(x.frente.nombre)}${x.tarea.quien === 'alguien' ? ' · ∞ necesito a alguien' : ''}${x.tarea.fecha && x.tarea.fecha < o.hoy ? ' · <span class="fr-vence">atrasada</span>' : ''}</small></div><button class="fr-ok-c fr-btn-ok" data-i="${i}" aria-label="Marcar hecha: ${esc(x.tarea.texto)}"></button></div>`).join('') + (m.length > L ? `<a class="fr-mas fr-mini-mas" href="/organizacion">+${m.length - L} más en Organización</a>` : '') : '<div class="fr-vacio">Nada para hoy ✓</div>'}</div></section></div>`
     for (const b of el.querySelectorAll('.fr-btn-ok')) {
       const x = m[Number(b.dataset.i)]
       b.onclick = seguro(async () => {
         await api(`/api/dia/organizacion/${idUrl(x.frente.id)}/${idUrl(x.tarea.id)}/hecha`, {})
-        SEK.evento('completar', { elemento: b.closest('.fr-chip-tarea') })
+        SEK.evento('completar', { elemento: b.closest('.fr-tarea') })
         setTimeout(() => recargar().catch(error), 650)
       })
     }

@@ -116,7 +116,7 @@
     let datos = M.datosIniciales(hoyDe())
     let listo = false
     const ui =
-      { editando: false, abierto: null, soloHoy: false, verHechas: {}, verIdeas: {}, anota: {}, confirmar: null }
+      { editando: false, abierto: null, soloHoy: false, verHechas: {}, verIdeas: {}, anota: {}, anotaFijo: '', confirmar: null }
     const pila = []
 
     // Raíz en el lugar, y una capa aparte en <body> para la hoja, el «+» y el aviso (así nada los tapa).
@@ -297,7 +297,7 @@
       const kj = T.K('icono-sueltas-fondo')
       hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab"><span class="fr-f-ic" style="--c:${esc(f.color)}">${icoFrente(T, f)}</span><h3>${ui.editando && f.tipo !== 'sueltas' ? `<input class="fr-linea fr-nombre" data-nombre-frente="${esc(f.id)}" value="${esc(f.nombre)}" aria-label="Nombre del frente">` : esc(f.nombre)}</h3>${f.tipo === 'sueltas' ? (kj ? `<span class="fr-kj fr-sombra fr-sec-kj" aria-hidden="true">${kj}</span>` : '') : enso(M.avance(f), f.color)}<button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
         ${ui.editando && f.tipo !== 'sueltas' ? `<div class="fr-grupo"><span class="fr-etq">Descripción</span><input class="fr-linea fr-mini" data-sub-frente="${esc(f.id)}" value="${esc(f.sub || '')}" placeholder="Una frase corta" aria-label="Descripción del frente"><span class="fr-etq">Color</span><div class="fr-chips">${M.COLORES.map((c) => `<button class="fr-swatch" style="--c:${c}" data-color="${esc(f.id)}|${c}" aria-pressed="${c === f.color}" aria-label="Color ${c}"></button>`).join('')}</div><span class="fr-etq">Ícono</span><div class="fr-chips">${M.ICONOS_FRENTE.map((e) => `<button class="fr-chip" data-icono="${esc(f.id)}|${e}" aria-pressed="${e === f.icono}">${e}</button>`).join('')}</div></div>` : ''}
-        ${formAnotarHTML(ui.anota, f.id)}
+        <button class="fr-primario fr-agregar-btn" data-agregar-en="${esc(f.id)}">+ Agregar</button>
         ${pend.length || hechas.length ? `<div class="fr-grupo"><span class="fr-etq">Por hacer · ${pend.length}</span>${pend.map((t) => tareaHTML(f, t)).join('')}${hechas.map((t) => tareaHTML(f, t)).join('')}</div>` : ''}
         ${ideasHTML(f)}
         ${hechasHTML(f)}
@@ -350,14 +350,17 @@
 
     function hojaAnotar() {
       hojaIn.classList.add('fr-junta')
-      hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab"><h3>Anotar</h3><button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
-        ${formAnotarHTML(ui.anota, '')}`
+      // Desde un frente («+ Agregar»): la misma hoja, sin la tira Frente y con «←» para volver al frente.
+      const fF = ui.anotaFijo ? fr(ui.anotaFijo) : null
+      hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab">${fF ? `<button class="fr-volver" data-abrir="${esc(fF.id)}">← ${icoFrente(T, fF)} ${esc(fF.nombre)}</button><span style="flex:1"></span>` : '<h3>Anotar</h3>'}<button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
+        ${formAnotarHTML(ui.anota, fF ? fF.id : '')}`
     }
 
     function abrir(cual) {
       ui.abierto = cual
       ui.confirmar = null
       if (!cual.startsWith('t:')) ui.anota = {}
+      if (cual !== 'anotar') ui.anotaFijo = ''
       if (cual === 'anotar') { hojaAnotar(); setTimeout(() => (hojaIn.querySelector('input[name="texto"]'))?.focus(), 250) }
       else if (cual.startsWith('t:')) { const [a, b] = cual.slice(2).split('|'); hojaTarea(a, b) }
       else { const f = fr(cual); if (!f) return; hojaFrente(f) }
@@ -488,7 +491,8 @@
       if (d.reabrir) { ev.stopPropagation(); let f = null; cambio(() => { f = M.reabrirFrente(datos, d.reabrir , hoy) }); if (f) { toast('Reabierto: ' + (f).nombre); avisar('frente.cambiado', { frente: f }) } return }
       if (d.abrir) { if (ui.editando && objetivo.closest('input')) return; abrir(d.abrir); return }
       if ('cerrar' in d) { cerrar(); return }
-      if ('anotar' in d) { ui.anota = {}; abrir('anotar'); return }
+      if ('anotar' in d) { ui.anotaFijo = ''; abrir('anotar'); return }
+      if (d.agregarEn) { ui.anotaFijo = d.agregarEn; abrir('anotar'); return }
       if ('deshacer' in d) { deshacer(); capas.querySelector('.fr-toast') .classList.remove('on'); return }
       if ('personalizar' in d) { ui.editando = !ui.editando; todo(); return }
       if ('filtrohoy' in d) { ui.soloHoy = !ui.soloHoy; todo(); return }
@@ -531,9 +535,9 @@
       const verdadera = !!A.verdadera && (fF ? fF.tipo === 'sueltas' : true)
       cambio(() => { r = M.anotar(datos, tx, { frente: fijo || (verdadera ? '' : A.frente), fecha: A.fecha, alguien: A.alguien, verdadera, idea: A.idea }, hoy) })
       ui.anota = {}
-      if (fijo) redibujarHoja()
-      else { i.value = ''; pintarForm() }
-      hojaIn.querySelector('input[name="texto"]')?.focus()
+      // Desde un frente: vuelve al frente, con la tarea nueva en su lista. Desde el +: queda lista para otra.
+      if (fijo) abrir(fijo)
+      else { i.value = ''; pintarForm(); i.focus() }
       if (r) { avisar('tarea.creada', { frente: r.f, tarea: r.t }); toast((r.t.idea ? 'Idea guardada en ' : 'Anotada en ') + r.f.nombre) }
     }
 

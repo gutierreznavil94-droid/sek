@@ -77,13 +77,14 @@ test('modelo: borrar una tarea y vaciar las hechas de un frente', () => {
   assert.equal(M.borrarTarea(d, 'personal', 'no'), null)
 })
 
-test('modelo: «Hoy me toca a mí» es solo lo mío con fecha de hoy o vencida', () => {
+test('modelo: lo de hoy son las tareas con fecha de hoy o vencida (también «necesito a alguien»), sin ideas', () => {
   const d = M.datosIniciales(HOY)
   d.frentes[1].tareas.push(
     tarea('1', { fecha: HOY }), tarea('2', { fecha: '2026-11-01' }), tarea('3', { fecha: '2026-11-24' }),
     tarea('4', { quien: 'delegar', quienNombre: 'Facu', fecha: HOY }), tarea('5', { estado: 'hecho', fecha: HOY }), tarea('6'),
   )
-  assert.deepEqual(M.meToca(d, HOY).map((x) => x.t.id), ['2', '1'])
+  d.frentes[1].tareas.push(tarea('7', { idea: true, fecha: HOY }))
+  assert.deepEqual(M.meToca(d, HOY).map((x) => x.t.id), ['2', '1', '4'])
 })
 
 test('modelo: eliminar borra el frente con sus tareas; Sueltas no se elimina ni se finaliza', () => {

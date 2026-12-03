@@ -134,9 +134,12 @@
     return f && t ? { f, t } : null
   }
 
-  /** «Hoy me toca a mí»: lo mío, con fecha de hoy o vencida, y no hecho. */
+  /**
+   * Lo de hoy: tareas (no ideas) con fecha de hoy o vencida, y no hechas. Desde 0.39 también las de
+   * «Necesito a alguien»: ya no hay Delegar, así que siguen siendo tuyas (Navil, 2026-12-03).
+   */
   function toca(t, hoy) {
-    return !t.idea && t.estado !== 'hecho' && (t.quien || 'yo') === 'yo' && !!t.fecha && t.fecha <= hoy
+    return !t.idea && t.estado !== 'hecho' && !!t.fecha && t.fecha <= hoy
   }
 
   function meToca(d, hoy) {
