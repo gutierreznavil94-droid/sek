@@ -283,7 +283,7 @@
       const fecha = `<div class="fr-botones3"><button type="button" class="fr-boton" data-cuando="${hoy}" aria-pressed="${sel.fecha === hoy}">Hoy</button><button type="button" class="fr-boton" data-cuando="${man}" aria-pressed="${sel.fecha === man}">Mañana</button><label class="fr-boton fr-elegir" aria-pressed="${!!otra}">📅 <span>${otra ? esc(M.cuando(otra, hoy)) : 'Elegir'}</span><input type="date" data-cuando-otra value="${esc(otra)}" aria-label="Elegir fecha"></label></div>`
       const quien = `<div class="fr-quien"><button type="button" class="fr-boton" data-alguien aria-pressed="${!!sel.alguien}">${T.I('icono-con-alguien')} Necesito a alguien</button><span class="fr-ayuda">si no, la hacés vos</span></div>`
       // Suelta de verdad (↻): no va a ningún frente, se esconde «Frente». Idea (💡): no lleva fecha, se esconde «Cuándo».
-      return (sel.verdadera ? '' : tira('frente', '組', 'Frente', frentes)) + (sel.idea ? '' : tira('fecha', '日', 'Cuándo', fecha)) + tira('quien', '人', 'Quién', quien)
+      return (sel.verdadera || sel.fijo ? '' : tira('frente', '組', 'Frente', frentes)) + (sel.idea ? '' : tira('fecha', '日', 'Cuándo', fecha)) + tira('quien', '人', 'Quién', quien)
     }
 
     /** Botoncito 💡 a la derecha de lo que escribís: se prende y se apaga. */
@@ -297,7 +297,7 @@
       const kj = T.K('icono-sueltas-fondo')
       hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab"><span class="fr-f-ic" style="--c:${esc(f.color)}">${icoFrente(T, f)}</span><h3>${ui.editando && f.tipo !== 'sueltas' ? `<input class="fr-linea fr-nombre" data-nombre-frente="${esc(f.id)}" value="${esc(f.nombre)}" aria-label="Nombre del frente">` : esc(f.nombre)}</h3>${f.tipo === 'sueltas' ? (kj ? `<span class="fr-kj fr-sombra fr-sec-kj" aria-hidden="true">${kj}</span>` : '') : enso(M.avance(f), f.color)}<button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
         ${ui.editando && f.tipo !== 'sueltas' ? `<div class="fr-grupo"><span class="fr-etq">Descripción</span><input class="fr-linea fr-mini" data-sub-frente="${esc(f.id)}" value="${esc(f.sub || '')}" placeholder="Una frase corta" aria-label="Descripción del frente"><span class="fr-etq">Color</span><div class="fr-chips">${M.COLORES.map((c) => `<button class="fr-swatch" style="--c:${c}" data-color="${esc(f.id)}|${c}" aria-pressed="${c === f.color}" aria-label="Color ${c}"></button>`).join('')}</div><span class="fr-etq">Ícono</span><div class="fr-chips">${M.ICONOS_FRENTE.map((e) => `<button class="fr-chip" data-icono="${esc(f.id)}|${e}" aria-pressed="${e === f.icono}">${e}</button>`).join('')}</div></div>` : ''}
-        <form class="fr-agregar" data-agregar="${esc(f.id)}" autocomplete="off"><input class="fr-linea" name="texto" placeholder="${f.tipo === 'sueltas' ? 'Agregar algo suelto…' : 'Agregar una parte o tarea…'}" aria-label="Nueva tarea en ${esc(f.nombre)}"><button class="fr-primario" type="submit">Agregar</button></form>
+        ${formAnotarHTML(ui.anota, f.id)}
         ${pend.length || hechas.length ? `<div class="fr-grupo"><span class="fr-etq">Por hacer · ${pend.length}</span>${pend.map((t) => tareaHTML(f, t)).join('')}${hechas.map((t) => tareaHTML(f, t)).join('')}</div>` : ''}
         ${ideasHTML(f)}
         ${hechasHTML(f)}
@@ -318,22 +318,47 @@
         <button type="button" class="fr-borrar" data-borrar>🗑 Borrar ${t.idea ? 'idea' : 'tarea'}</button>`
     }
 
+    /**
+     * El formulario de anotar: el mismo en la hoja del + (fijo = '') y adentro de un frente (fijo = id del frente,
+     * sin la tira «Frente»). Lo elegido vive en ui.anota y se repinta en el lugar (pintarForm), sin tocar el
+     * campo de texto: así el teclado del celu no se cierra y se abre a cada toque.
+     */
+    function formAnotarHTML(A, fijo) {
+      const fF = fijo ? fr(fijo) : null
+      const conCirculo = fF ? fF.tipo === 'sueltas' : !A.frente
+      const sel = { ...A, frente: fijo || A.frente, verdadera: conCirculo && !!A.verdadera, fijo }
+      const circ = conCirculo ? tipoHTML({ id: '', tipo: 'sueltas' }, { id: 'nueva', verdadera: A.verdadera }, true) : fF ? '' : '<span class="fr-tipo fr-tipo-g fr-tipo-no" aria-hidden="true"></span>'
+      const ph = A.idea ? 'Tu idea…' : fF ? (fF.tipo === 'sueltas' ? 'Agregar algo suelto…' : 'Agregar en ' + fF.nombre + '…') : 'Escribí y listo…'
+      return `<form class="fr-grupo fr-anotar" data-anotar-form data-fijo="${esc(fijo || '')}" autocomplete="off">
+        <div class="fr-linea-t"><span class="fr-circ">${circ}</span><input class="fr-linea" name="texto" value="${esc(A.texto || '')}" placeholder="${esc(ph)}" aria-label="Qué hay que hacer">${ideaBtn(A.idea)}</div>
+        <div class="fr-tiras">${tirasHTML(sel)}</div>
+        <button class="fr-primario" type="submit">${A.idea ? 'Guardar idea' : fF ? 'Agregar' : 'Anotar'}</button></form>`
+    }
+
+    /** Repinta lo elegido del formulario sin reemplazar el campo de texto. */
+    function pintarForm() {
+      const form = hojaIn.querySelector('[data-anotar-form]')
+      if (!form) return
+      const tmp = document.createElement('div')
+      tmp.innerHTML = formAnotarHTML(ui.anota, form.dataset.fijo || '')
+      const n = tmp.firstElementChild
+      for (const sel of ['.fr-circ', '.fr-tiras']) form.querySelector(sel).innerHTML = n.querySelector(sel).innerHTML
+      form.querySelector('.fr-idea-btn').replaceWith(n.querySelector('.fr-idea-btn'))
+      form.querySelector('[type=submit]').textContent = n.querySelector('[type=submit]').textContent
+      form.querySelector('input[name="texto"]').placeholder = n.querySelector('input[name="texto"]').placeholder
+    }
+
     function hojaAnotar() {
-      const A = ui.anota
       hojaIn.classList.add('fr-junta')
-      const tTemp = { verdadera: A.verdadera }
       hojaIn.innerHTML = `<div class="fr-asa"></div><div class="fr-h-cab"><h3>Anotar</h3><button class="fr-cerrar" data-cerrar aria-label="Cerrar">✕</button></div>
-        <form class="fr-grupo" data-anotar-form autocomplete="off">
-        <div class="fr-linea-t">${A.frente ? '<span class="fr-tipo fr-tipo-g fr-tipo-no" aria-hidden="true"></span>' : tipoHTML({ id: '', tipo: 'sueltas' }, { id: 'nueva', ...tTemp }, true)}<input class="fr-linea" name="texto" value="${esc(A.texto || '')}" placeholder="${A.idea ? 'Tu idea…' : 'Escribí y listo…'}" aria-label="Qué hay que hacer">${ideaBtn(A.idea)}</div>
-        ${tirasHTML(A)}
-        <button class="fr-primario" type="submit">${A.idea ? 'Guardar idea' : 'Anotar'}</button></form>`
-      setTimeout(() => (hojaIn.querySelector('input[name="texto"]'))?.focus(), 250)
+        ${formAnotarHTML(ui.anota, '')}`
     }
 
     function abrir(cual) {
       ui.abierto = cual
       ui.confirmar = null
-      if (cual === 'anotar') hojaAnotar()
+      if (!cual.startsWith('t:')) ui.anota = {}
+      if (cual === 'anotar') { hojaAnotar(); setTimeout(() => (hojaIn.querySelector('input[name="texto"]'))?.focus(), 250) }
       else if (cual.startsWith('t:')) { const [a, b] = cual.slice(2).split('|'); hojaTarea(a, b) }
       else { const f = fr(cual); if (!f) return; hojaFrente(f) }
       const hoja = capas.querySelector('.fr-hoja')
@@ -388,15 +413,14 @@
     /** Lo elegido en las tiras: en Anotar se guarda en ui.anota; en la hoja de una tarea se aplica enseguida. */
     function elegirEnTiras(campo, valor) {
       const hoy = hoyDe()
-      if (ui.abierto === 'anotar') {
+      if (hojaIn.querySelector('[data-anotar-form]') && !ui.abierto?.startsWith('t:')) {
         const A = ui.anota
-        A.texto = hojaIn.querySelector('input[name="texto"]')?.value || ''
         if (campo === 'frente') A.frente = A.frente === valor ? '' : valor
         if (campo === 'fecha') A.fecha = A.fecha === valor ? '' : valor
         if (campo === 'fechaOtra') A.fecha = valor
         if (campo === 'alguien') A.alguien = !A.alguien
         if (campo === 'idea') A.idea = !A.idea
-        hojaAnotar()
+        pintarForm()
         return
       }
       if (!ui.abierto?.startsWith('t:')) return
@@ -431,7 +455,7 @@
       if (d.ciclo) { ev.stopPropagation(); const [f, t] = d.ciclo.split('|'); const x = M.buscarTarea(datos, f, t); if (x) setEstado(f, t, x.t.estado === 'hecho' ? 'por_hacer' : 'hecho', b.closest('.fr-tarea')); return }
       if (d.tipo !== undefined) {
         ev.stopPropagation()
-        if (ui.abierto === 'anotar') { ui.anota.verdadera = !ui.anota.verdadera; if (ui.anota.verdadera) ui.anota.frente = ''; ui.anota.texto = hojaIn.querySelector('input[name="texto"]')?.value || ''; hojaAnotar(); return }
+        if (d.tipo === '|nueva') { ui.anota.verdadera = !ui.anota.verdadera; if (ui.anota.verdadera) ui.anota.frente = ''; pintarForm(); return }
         const [f, t] = d.tipo.split('|'); const x = M.buscarTarea(datos, f, t)
         if (x) cambio(() => M.cambiarTarea(datos, f, t, { verdadera: !x.t.verdadera }, hoy))
         return
@@ -494,24 +518,35 @@
 
     function alEnviar(ev) {
       const form = ev.target
-      if (!form.matches('[data-agregar],[data-anotar-form]')) return
+      if (!form.matches('[data-anotar-form]')) return
       ev.preventDefault()
       const i = form.querySelector('input[name="texto"]')
       const tx = i.value.trim()
       if (!tx) { i.focus(); return }
       const hoy = hoyDe()
       let r = null
-      if (form.dataset.agregar) {
-        cambio(() => { r = M.anotar(datos, tx, { frente: form.dataset.agregar }, hoy) })
-        redibujarHoja()
-        setTimeout(() => (hojaIn.querySelector('input[name="texto"]'))?.focus(), 30)
-      } else {
-        const A = ui.anota
-        cambio(() => { r = M.anotar(datos, tx, { frente: A.verdadera ? '' : A.frente, fecha: A.fecha, alguien: A.alguien, verdadera: A.verdadera, idea: A.idea }, hoy) })
-        ui.anota = {}
-        hojaAnotar()
-      }
+      const A = ui.anota
+      const fijo = form.dataset.fijo || ''
+      const fF = fijo ? fr(fijo) : null
+      const verdadera = !!A.verdadera && (fF ? fF.tipo === 'sueltas' : true)
+      cambio(() => { r = M.anotar(datos, tx, { frente: fijo || (verdadera ? '' : A.frente), fecha: A.fecha, alguien: A.alguien, verdadera, idea: A.idea }, hoy) })
+      ui.anota = {}
+      if (fijo) redibujarHoja()
+      else { i.value = ''; pintarForm() }
+      hojaIn.querySelector('input[name="texto"]')?.focus()
       if (r) { avisar('tarea.creada', { frente: r.f, tarea: r.t }); toast((r.t.idea ? 'Idea guardada en ' : 'Anotada en ') + r.f.nombre) }
+    }
+
+    function alEscribir(ev) {
+      const el = ev.target
+      if (el.name === 'texto' && el.closest('[data-anotar-form]')) ui.anota.texto = el.value
+    }
+
+    /** En el formulario, tocar un botón no le saca el foco al texto (el teclado del celu queda abierto). */
+    function alApoyar(ev) {
+      const b = ev.target.closest('[data-anotar-form] button')
+      const a = document.activeElement
+      if (b && a && a.name === 'texto' && a.closest('[data-anotar-form]')) ev.preventDefault()
     }
 
     function alCambiar(ev) {
@@ -538,7 +573,7 @@
       if (ev.key === 'Enter' && el.tagName === 'INPUT' && !el.closest('form')) { ev.preventDefault(); (el).blur() }
     }
 
-    const escuchas = [['click', alClic], ['submit', alEnviar], ['change', alCambiar], ['focusout', alSalir], ['keydown', alTecla]]
+    const escuchas = [['click', alClic], ['submit', alEnviar], ['input', alEscribir], ['pointerdown', alApoyar], ['mousedown', alApoyar], ['change', alCambiar], ['focusout', alSalir], ['keydown', alTecla]]
     for (const el of [raiz, capas]) for (const [n, fn] of escuchas) el.addEventListener(n, fn)
 
     async function refrescar() {

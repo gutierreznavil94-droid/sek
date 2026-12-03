@@ -64,6 +64,7 @@ Sin `fecha` = libre.
 - Frentes en filas finas: ícono, nombre en negrita, descripción en Pincel, «sigue: …» y «✓ N hechas», ensō chico.
 - Ideas (0.37): botoncito 💡 a la derecha del texto en las dos hojas; prendido esconde «Cuándo». En la lista van juntas abajo en «💡 Ideas · N» (se despliega), con 💡 en lugar de los círculos; en los frentes «💡 N ideas». Al tocar una idea: «Convertir en tarea».
 - Suelta de verdad (↻) en la hoja: se esconde «Frente» (quedan Cuándo y Quién).
+- Adentro de un frente se anota con el mismo formulario (💡, Cuándo, Quién; sin la tira Frente). El formulario se repinta en el lugar y los botones no le sacan el foco al texto, así el teclado del celu no se cierra a cada toque (0.38).
 - Hoja de Anotar y hoja de una tarea: iguales, más juntas, en tiras con borde rojo (組 Frente en cuadros iguales, 日 Cuándo Hoy · Mañana · 📅 Elegir, 人 Quién «Necesito a alguien»). La de la tarea suma «Marcar hecha» arriba y «Borrar tarea» abajo.
 - Colores con variables `--fr-*` (de `comun/pantalla/estilo.css`), kanjis con `SEK.icono(nombre)` (con respaldo 今 済 組 日 人), eventos `completar`, `aparecer`, `logro`.
 
