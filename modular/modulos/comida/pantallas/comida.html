@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SEK · Comida</title>
+  <link rel="icon" href="/comun/favicon-32.png">
+  <!-- Igual que la v0.88.27: su estilo y el del tema Shinobi -->
+  <link rel="stylesheet" href="/comun/v88.css">
+  <link rel="stylesheet" href="/m/temas/shinobi/visual.css">
+</head>
+<body>
+  <main class="contenido">
+    <div class="co-pantalla" id="pantalla">
+      <a class="atras" href="/hoy">← Hoy</a>
+      <div class="co-titulo"><span class="co-kanji grande" aria-hidden="true">食</span><h1>Comida</h1>
+        <span class="fila co-dia" style="gap: 2px; margin-left: auto;">
+          <button type="button" class="boton chico suave icono" id="dia-antes" aria-label="Día anterior">‹</button>
+          <span class="texto-3 chico" id="dia-nombre"></span>
+          <button type="button" class="boton chico suave icono" id="dia-despues" aria-label="Día siguiente">›</button>
+        </span>
+      </div>
+      <p class="vacio" id="cargando">Cargando…</p>
+      <div class="col" id="cuerpo" style="gap: 14px;" hidden></div>
+    </div>
+  </main>
+  <script src="/comun/marco.js"></script>
+  <script src="/comun/v88-dibujos.js"></script>
+  <script src="/comun/v88-polvo.js"></script>
+  <script src="/m/temas/companero.js"></script>
+  <script src="/comun/v88.js"></script>
+  <script src="/m/comida/comida.js"></script>
+</body>
+</html>

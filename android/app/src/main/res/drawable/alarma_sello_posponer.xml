@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sello «延» (posponer): círculo de tinta con borde claro. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#AA0B0A0A" />
+    <stroke android:width="2dp" android:color="#B3FFFFFF" />
+</shape>

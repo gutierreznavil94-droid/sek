@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SEK · Juego</title>
+  <link rel="icon" href="/comun/favicon-32.png">
+  <!-- Igual que la v0.88.27: su estilo y el del tema Shinobi -->
+  <link rel="stylesheet" href="/comun/v88.css">
+  <link rel="stylesheet" href="/m/temas/shinobi/visual.css">
+  <link rel="stylesheet" href="/m/juego/estilo.css">
+</head>
+<body>
+  <main class="contenido">
+    <div class="jg-cab">
+      <h1 class="juego-titulo"><span class="juego-kanji" aria-hidden="true">遊</span>Juego</h1>
+      <div class="jg-iconos">
+        <button type="button" class="jg-icono" id="explicar" aria-label="Cómo funciona"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button>
+        <button type="button" class="jg-icono" id="abrir-ajustes" aria-label="Ajustes del juego">⚙</button>
+      </div>
+    </div>
+
+    <!-- 1 · Temporizador y Hoy juntos, en una fila chica. 2 · La escena del shōji grande. 5 · Me olvidé de marcar. -->
+    <section class="tarjeta compacta jg-temporizador">
+      <div class="jg-fila" aria-live="polite">
+        <div class="enso ok" id="enso">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="enso-fantasma"></circle><path class="enso-trazo"></path><path class="enso-seco"></path></svg>
+          <div class="enso-centro"><div class="jg-centro" id="centro"><b id="centro-grande">0</b><small id="centro-chico">/ 60</small></div></div>
+        </div>
+        <div class="jg-texto">
+          <span class="jg-queda" id="queda">Te quedan 60 min</span>
+          <span class="texto-3 muy-chico" id="estado-sesion">Sin sesión activa</span>
+        </div>
+        <div class="jg-botones">
+          <button class="boton primario pincel" id="iniciar">▶ Iniciar</button>
+          <button class="boton pincel" id="reanudar" hidden>▶ Seguir</button>
+          <button class="boton pincel" id="pausar" hidden>❚❚ Pausar</button>
+          <button class="boton peligro pincel" id="finalizar" hidden>■ Finalizar</button>
+        </div>
+      </div>
+      <!-- La casa, enmarcada como un shōji: pelean hasta que empezás a jugar; jugando, concentrados; en pausa, té. -->
+      <div class="juego-shoji" id="escena"></div>
+      <button type="button" class="jg-olvido" id="anadir">＋ Me olvidé de marcar</button>
+    </section>
+
+    <!-- 3 · Una sola tarjeta para la semana -->
+    <section class="tarjeta compacta">
+      <div class="jg-semana-cab">
+        <span class="seccion-titulo">Esta semana</span>
+        <span class="jg-resumen" id="resumen-semana"></span>
+      </div>
+      <div class="jg-barras" id="barras"></div>
+      <div class="jg-dias" id="barras-etq"></div>
+      <div class="jg-leyenda"><span><i class="l-ok"></i>respetaste</span><span><i class="l-pasado"></i>te pasaste</span><span><i class="l-limite"></i>tu límite</span></div>
+    </section>
+
+    <!-- 4 · Historial cerrado: se abre tocando -->
+    <section class="tarjeta compacta jg-historial">
+      <button type="button" class="jg-historial-barra" id="abrir-historial" aria-expanded="false">
+        <span><b>Historial</b> <span class="texto-3 chico">· últimos 7 días</span></span><span class="jg-flecha" aria-hidden="true">▸</span>
+      </button>
+      <div id="historial" hidden></div>
+    </section>
+  </main>
+  <script src="/comun/marco.js"></script>
+  <script src="/comun/v88-dibujos.js"></script>
+  <script src="/comun/v88-polvo.js"></script>
+  <script src="/m/temas/companero.js"></script>
+  <script src="/comun/v88.js"></script>
+  <script src="/comun/hoja-clip.js"></script>
+  <script src="/m/juego/escena.js"></script>
+  <script src="/m/avisos/programar.js"></script>
+  <script src="/m/juego/juego.js"></script>
+</body>
+</html>

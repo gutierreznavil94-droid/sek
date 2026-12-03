@@ -34,6 +34,8 @@ export type Ciclo = {
   id: string
   numero: number
   inicio: FechaDia
+  /** Día 0 (calentamiento): el día anterior al Día 1. Se registra y suma XP, pero nunca resta. */
+  diaCero?: FechaDia
   duracionDias: number
   diasPorFase: number
   estado: 'activo' | 'cerrado'
@@ -164,6 +166,8 @@ export type Contador = {
   historialCuota?: CambioCuota[]
   /** No proponer subir la cuota antes de esta fecha. */
   proximaPropuesta?: FechaDia
+  /** Sin la propuesta de subir cada 3 días (se eligió en el primer arranque o en el contador). */
+  sinSubida?: boolean
   atributoIds: string[]
   orden: number
   activo: boolean
@@ -281,6 +285,9 @@ export type HabitoForja = {
   creado: number
 }
 
+/** Partes de la app que cada uno elige usar o no. */
+export type Funcion = 'series' | 'juego' | 'sueno' | 'comida' | 'metas' | 'organizacion' | 'revision' | 'tension' | 'forja' | 'horario' | 'planes' | 'ideasRutina'
+
 export type Ajustes = {
   id: 'unicos'
   /** Ya se cargaron las reglas de ejemplo de «Mi código» (para no volver a cargarlas si se borran). */
@@ -344,6 +351,8 @@ export type Ajustes = {
   batalla?: ConfigBatalla
   /** Cinemática «Tensión»: kanji y frase del final. */
   tension?: ConfigTension
+  /** «Apps que te atrapan» (solo app Android): al pasarse de minutos, la escena de Tensión. */
+  vigia?: { activo: boolean; repetir: number; apps: { paquete: string; nombre: string; minutos: number }[]; juegos?: { paquete: string; nombre: string }[] }
   caida?: ConfigCaida
   /** Lo no cumplido resta (v0.83): prendido, % de la XP que da y desde qué día vale (nunca hacia atrás). */
   xpResta?: { activa?: boolean; porcentaje?: number; desde?: FechaDia }
@@ -354,9 +363,21 @@ export type Ajustes = {
   /** Adaptación del sueño: desde cuándo, etapas editables y tolerancia de «a horario». */
   adaptacion?: ConfigAdaptacion
   /** Fondo con lluvia dibujada en Hoy, Calendario, Juego y Sueño (todos encendidos si falta). */
+  /** Cuánta lluvia: llovizna, lluvia (lo de siempre) o tormenta. */
+  lluviaIntensidad?: 'llovizna' | 'lluvia' | 'tormenta'
   fondoLluvia?: { hoy?: boolean; calendario?: boolean; juego?: boolean; sueno?: boolean; comida?: boolean; entreno?: boolean; mas?: boolean }
-  /** Avisos de la app Android apagados uno por uno (tipos de alarma: 'celu', 'horario'…). */
+  /** Ya no se usa (v0.88.3): reemplazado por `avisos` (lo apagado acá pasa a «Nada»). */
   alarmasApagadas?: string[]
+  /** Avisos (Más → Alarmas): por tipo, si es Notificación, Alarma o Nada, y lo editado a mano. Si falta, los de entrada. */
+  avisos?: Record<string, ConfigAviso>
+  /** Qué partes de la app se usan (primer arranque, «¿Qué querés usar?»). Lo que falte toma su valor por defecto (ver services/funciones). */
+  funciones?: Partial<Record<Funcion, boolean>>
+  /** Avisos propios agregados con «+ Agregar aviso». */
+  avisosPropios?: AvisoPropio[]
+  /** Sonido de las alarmas: 'sek' (gong de la app), 'celu' (alarma del teléfono) o la dirección de un tono elegido. */
+  sonidoAlarma?: string
+  /** Nombre del tono elegido del celu (para mostrarlo). */
+  sonidoAlarmaNombre?: string
   /** Calendario: mostrar la franja fina de Mi horario arriba de cada día (gris). */
   calendarioHorario?: boolean
   /** Pájaro torpe: a veces uno de los pájaros del encabezado se choca con el borde (sí si falta). */
@@ -618,6 +639,8 @@ export type BloqueEjercicio = {
   /** Admite reps con ayuda (p. ej. tríceps en polea: las últimas 3 con una mano). Entonces `repsExtra` es la ayuda planeada. */
   admiteAyuda?: boolean
   nota?: string
+  /** «No, es otro»: tiene el mismo nombre que uno de otra rutina pero no se enlaza. */
+  separado?: boolean
 }
 
 /** Temporizador simple (calentamiento, colgarse en barra). */
@@ -625,7 +648,7 @@ export type BloqueEjercicio = {
  * Temporizador (calentamiento) o cronómetro (colgarse en barra: cuenta para
  * arriba, con peso; `segundos` es el objetivo).
  */
-export type BloqueTemporizador = { id: string; tipo: 'calentamiento' | 'temporizador'; nombre: string; segundos: number; veces?: number; peso?: number; nota?: string; modo?: 'cuenta' | 'cronometro'; /** Cronómetro: descanso después, sin sombra (segundos; si falta, 60). */ descansoDespues?: number }
+export type BloqueTemporizador = { id: string; tipo: 'calentamiento' | 'temporizador'; nombre: string; segundos: number; veces?: number; peso?: number; nota?: string; modo?: 'cuenta' | 'cronometro'; /** Cronómetro: descanso después, sin sombra (segundos; si falta, 60). */ descansoDespues?: number; /** «No, es otro» (ver BloqueEjercicio). */ separado?: boolean }
 /** Tiempo registrado con el cronómetro (colgarse en barra). */
 export type TiempoHecho = { bloqueId: string; nombre: string; segundos: number; peso: number; instante: number }
 /** Rondas con cuenta regresiva (kick boxing). */
@@ -646,6 +669,8 @@ export type Rutina = {
   orden: number
   activa: boolean
   creado: number
+  /** Borrada desde Mis rutinas: ya no aparece, pero sigue guardada para el historial de sus entrenos. */
+  borrada?: boolean
 }
 
 /** `ayuda`: reps con ayuda (solo en ejercicios que la admiten). Quedan en el historial y suman al volumen, pero no cuentan para récord ni para subir peso. */
@@ -751,8 +776,8 @@ export type ConfigAgua = {
   principal: string
   /** Objetivo diario a mano, en ml. Sin esto se calcula del peso. */
   objetivoMl?: number
-  /** Cómo se ve en Hoy: chiquita dentro de la tarjeta de Comida (lo normal) o como tarjeta aparte. */
-  enHoy?: 'chica' | 'tarjeta'
+  /** Cómo se ve en Hoy: chiquita dentro de la tarjeta de Comida (lo normal), como tarjeta aparte, o no se usa. */
+  enHoy?: 'chica' | 'tarjeta' | 'no'
 }
 
 /** Recomendación de un usuario: se manda a un formulario de Google de Navil; si no hay internet, espera. */
@@ -768,7 +793,7 @@ export type Recomendacion = {
 }
 
 /** Fruta del día: dos objetivos, como las series (cuota y extra). */
-export type ConfigFruta = { nombre: string; objetivo1: number; objetivo2: number }
+export type ConfigFruta = { nombre: string; objetivo1: number; objetivo2: number; /** false = no se usa (no aparece en Hoy). */ usar?: boolean }
 
 /** Una fruta comida (un toque en la manzana de Hoy). */
 export type TomaFruta = { id: string; fecha: FechaDia; instante: number }
@@ -804,3 +829,26 @@ export type ConfigTension = { kanji?: string; frase?: string }
 /** Rival escurridizo: cómo aparece una distracción y cuánto XP roba si se lo ignora. */
 export type ConfigAdaptacion = { desde?: FechaDia; etapas?: { nombre: string; semanas: number; horasMin: number; horasMax: number; despertaresNormales: number }[]; toleranciaMinutos?: number }
 export type ConfigRival = { /** «escurridizo» (muñequito en Hoy, se lo atrapa) o «carta» (la carta directa). Escurridizo si falta. */ modo?: 'escurridizo' | 'carta'; /** XP que roba si se lo ignora (10 si falta, 0 a 30). */ xpRobo?: number }
+
+/** Cómo avisa un aviso: notificación normal, alarma real (pantalla completa, suena hasta apagarla) o nada. */
+export type ModoAviso = 'notificacion' | 'alarma' | 'nada'
+
+export type ConfigAviso = {
+  modo?: ModoAviso
+  /** Hora cambiada a mano («HH:MM»). Si falta, la de la app (se actualiza sola con Sueño o Mi horario). */
+  hora?: string
+  /** Juego: a qué porcentaje del tiempo diario avisa. */
+  porcentaje?: number
+  /** Vibrar (sí si falta). */
+  vibrar?: boolean
+}
+
+export type AvisoPropio = {
+  id: string
+  nombre: string
+  hora: string
+  /** Días de la semana (0 domingo). */
+  dias: number[]
+  modo: ModoAviso
+  vibrar?: boolean
+}

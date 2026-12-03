@@ -1,0 +1,17 @@
+/* Más → Alarmas: filas con el selector Notif. · Alarma · Nada en la misma fila (colores generales de v88.css). */
+.al-grupo { margin: 14px 2px 5px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-3); }
+.al-lista { border: 1px solid var(--borde); border-radius: 12px; background: var(--fondo-2); }
+.al-fila { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-top: 1px solid var(--borde); }
+.al-lista > .al-fila:first-child { border-top: 0; }
+.al-que { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: var(--texto); padding: 2px 0; cursor: pointer; font: inherit; }
+.al-que b { display: block; font-size: 0.9rem; }
+.al-que small { color: var(--texto-3); font-size: 0.76rem; }
+.al-sel { display: flex; border: 1px solid var(--borde); border-radius: 9px; overflow: hidden; flex: none; }
+.al-sel button { border: 0; background: transparent; color: var(--texto-3); font-size: 0.72rem; font-weight: 600; padding: 7px 7px; min-height: 34px; cursor: pointer; }
+.al-sel button + button { border-left: 1px solid var(--borde); }
+.al-sel button.activo[data-modo="notificacion"] { color: var(--acento); background: var(--acento-suave); font-weight: 700; }
+.al-sel button.activo[data-modo="alarma"] { color: #fff; background: var(--acento); font-weight: 700; }
+.al-sel button.activo[data-modo="nada"] { color: var(--texto); background: var(--fondo-3); font-weight: 700; }
+.al-permiso { border: 1px solid var(--acento); background: var(--acento-suave); border-radius: 12px; padding: 9px 11px; font-size: 0.82rem; display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 10px 0 4px; }
+.al-botones { display: grid; gap: 8px; margin-top: 12px; }
+.al-agregar { border: 1px dashed var(--borde); background: none; color: var(--texto); border-radius: 12px; padding: 11px; font-weight: 600; cursor: pointer; }

@@ -77,6 +77,9 @@ function estadoBrilloPilar(p: Pilar): EstadoBrillo | null {
   if (p.estado === 'cumplido' || p.estado === 'tarde') return tieneExtra(p.accion) ? (p.compromiso?.extra ? 'maximo' : 'parcial') : 'hecho'
   return null
 }
+import { simbolo } from '../../temas/temas'
+import { apagarLlamado321, useLlamado321 } from '../llamado321'
+import { usa } from '../../services/funciones'
 
 async function cargarPanel(hoy: string) {
   const ajustes = await obtenerAjustes()
@@ -129,6 +132,7 @@ const ICONO_SIG = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 export function Hoy({ hoy }: { hoy: string }) {
   const panel = useDatos(() => cargarPanel(hoy), [hoy])
   const navegar = useNavigate()
+  const llamado321 = useLlamado321()
   const tic = useTic(30_000)
   const [seleccion, setSeleccion] = useState<CompromisoConAccion | null>(null)
   const [pilarSel, setPilarSel] = useState<Pilar | null>(null)
@@ -300,7 +304,7 @@ export function Hoy({ hoy }: { hoy: string }) {
           <Link to="/mas/entrenamiento"><span>Descanso<span className="desc">alistarse {d.ajustes.horaAlistarse} · dejo celu {d.ajustes.horaDejarCelu} · dormido {d.ajustes.horaDormido}</span></span><span className="flecha">›</span></Link>
           <Link to="/mas/ajustes"><span>Límite de juego<span className="desc">{d.ajustes.limiteJuegoSemana} min lun–vie · {d.ajustes.limiteJuegoFinde} min sáb, dom y feriados</span></span><span className="flecha">›</span></Link>
           <Link to="/mas/objetivos"><span>Objetivos por fase<span className="desc">qué querés lograr en cada etapa</span></span><span className="flecha">›</span></Link>
-          <Link to="/mas/alarmas"><span>Alarmas del teléfono<span className="desc">horas para cargar en el reloj</span></span><span className="flecha">›</span></Link>
+          <Link to="/mas/alarmas"><span>Alarmas<span className="desc">cada aviso: Notificación, Alarma o Nada</span></span><span className="flecha">›</span></Link>
         </div>
       </>
     )
@@ -349,7 +353,7 @@ export function Hoy({ hoy }: { hoy: string }) {
     if (faltan > 0 && faltan <= 45) avisos.push({ clave: p.accion.id, tono: 'ambar', texto: <>{p.accion.nombre} en <b>{faltan} min</b></> })
   }
   if (avisoDormir) avisos.push({ clave: 'celu', texto: <>Dejo celu en <b>{Math.max(0, minutosHastaCelu)} min</b></>, onCerrar: () => { cerrarAvisoDormir(d.nocheAbierta); setAvisoDormirAbierto(false) } })
-  if (enAviso2050) avisos.push({ clave: 'revision', tono: 'rojo', texto: <>Revisión diaria <b>ahora</b> · hasta las {d.ventana.horaCierre}</>, accion: <Link to="/revision" className="boton chico primario">Empezar</Link> })
+  if (enAviso2050 && usa(ajustes, 'revision')) avisos.push({ clave: 'revision', tono: 'rojo', texto: <>Revisión diaria <b>ahora</b> · hasta las {d.ventana.horaCierre}</>, accion: <Link to="/revision" className="boton chico primario">Empezar</Link> })
 
   const celebrarYFlash = (id: string, xp: number, nuevoNivel: number | null) => {
     setMarcado(id)
@@ -450,8 +454,8 @@ export function Hoy({ hoy }: { hoy: string }) {
       {huecoCabecera && createPortal(
         <span className="hoy-arriba">
           {!rivalArchivado() && <button type="button" className="boton-duda" onClick={batallar} aria-label="Estoy dudando: batalla contra la distracción">Dudo</button>}
-          {clipsTension && <button type="button" className="boton-duda" onClick={() => pedirTension()} aria-label="Tensión: cinemática"><span className="boton-duda-kanji" aria-hidden>進</span>Tensión</button>}
-          <BotonNoCumpli fecha={hoy} className="boton-duda rojo" texto="No cumplí" />
+          {clipsTension && usa(ajustes, 'tension') && <button type="button" className="boton-duda" onClick={() => pedirTension()} aria-label="Tensión: cinemática"><span className="boton-duda-kanji" aria-hidden>進</span>Tensión</button>}
+          {usa(ajustes, 'tension') && <BotonNoCumpli fecha={hoy} className="boton-duda rojo" texto="No cumplí" />}
         </span>,
         huecoCabecera,
       )}
@@ -473,7 +477,7 @@ export function Hoy({ hoy }: { hoy: string }) {
       {d.buenosDias && (
         <div className="buenos-dias" role="status">
           <div className="col" style={{ gap: 2 }}>
-            <b>Buenos días · Día {d.estado?.dia} de {d.estado?.ciclo.duracionDias}</b>
+            <b>Buenos días · {d.estado?.diaCero ? 'Día 0, calentamiento' : `Día ${d.estado?.dia} de ${d.estado?.ciclo.duracionDias}`}</b>
             {d.anoche && <span className="chico"><Link to="/sueno" className="texto-2">Dormiste {duracionSuenio(d.anoche.minutos)}{d.anoche.estimado ? ' aprox.' : ''} · celu {horaDeMinutos(d.anoche.acostado)} · arriba {horaDeMinutos(d.anoche.levantado)} ›</Link></span>}
             {d.veredictoAnoche && <span className={`chico sueno-veredicto-linea ${d.veredictoAnoche.tono}`}>{d.veredictoAnoche.texto}</span>}
             <span className="chico texto-2">{d.ajusteDeAyer ? `Tu ajuste para hoy: ${d.ajusteDeAyer}` : `Hoy, de nuevo, los ${d.pilares.pilares.length || 4} pilares.`}</span>
@@ -484,7 +488,7 @@ export function Hoy({ hoy }: { hoy: string }) {
       {!d.buenosDias && d.ajusteDeAyer && <p className="ajuste-ayer">Ajuste de hoy: <b>{d.ajusteDeAyer}</b></p>}
 
       {/* Mi horario: dónde estás ahora y qué sigue (tocar abre la semana). Arriba, en la barra fija; sin ella, acá. */}
-      {huecoHorario ? createPortal(<LineaDelDia hoy={hoy} />, huecoHorario) : <LineaDelDia hoy={hoy} />}
+      {usa(ajustes, 'horario') && (huecoHorario ? createPortal(<LineaDelDia hoy={hoy} />, huecoHorario) : <LineaDelDia hoy={hoy} />)}
 
       {/* Pilares del día: una línea cada uno */}
       <section className="col pilares-hoy" style={{ gap: 6 }} aria-label="Pilares de hoy">
@@ -534,31 +538,39 @@ export function Hoy({ hoy }: { hoy: string }) {
       </section>
 
       {/* Agua como tarjeta aparte (lo normal es la chiquita dentro de Comida) */}
-      {ajustes.agua?.enHoy === 'tarjeta' && <TarjetaAgua hoy={hoy} />}
+      {usa(ajustes, 'comida') && ajustes.agua?.enHoy === 'tarjeta' && <TarjetaAgua hoy={hoy} />}
       {tajo && <Tajo onFin={cerrarTajo} />}
 
       {/* Comida: dos anillos (calorías y proteína) y «+ Comí» */}
-      <TarjetaComida hoy={hoy} />
+      {usa(ajustes, 'comida') && <TarjetaComida hoy={hoy} />}
 
       {/* Forja de hábitos: hasta 3 piedras chicas (si no hay, no aparece) */}
-      <FilaForjaHoy hoy={hoy} />
+      {usa(ajustes, 'forja') && <FilaForjaHoy hoy={hoy} />}
 
       {/* Metas de la semana: fila mini de 7 días, debajo de los pilares */}
-      <SemanaMetas hoy={hoy} />
+      {usa(ajustes, 'metas') && <SemanaMetas hoy={hoy} />}
 
       {/* Botones importantes: rojizos a pincel; al usarlos en el día pasan a verde */}
       <div className="col accesos" style={{ gap: 8 }}>
-        <Link to="/revision" className={`boton grande revision-baja ${d.revision ? 'hecha' : 'rojizo'}`} {...brillo(d.revision ? 'hecho' : 'pendiente', 4, conBrillo)}>
+        {usa(ajustes, 'revision') && <Link to="/revision" className={`boton grande revision-baja ${d.revision ? 'hecha' : 'rojizo'}`} {...brillo(d.revision ? 'hecho' : 'pendiente', 4, conBrillo)}>
           {d.revision ? ICONO_OK : ICONO_REV}{d.revision ? 'Revisión diaria hecha' : 'Revisión diaria'}<span className="chico" style={{ fontWeight: 500, opacity: 0.8 }}>{d.revision ? '· ver' : pasoElCierre ? `· sin hacer a las ${d.ventana.horaCierre}` : `· hasta ${d.ventana.horaAviso}`}</span>
-        </Link>
+        </Link>}
         <div className="rejilla-2">
+          {llamado321 ? (
+            <Link to="/321" ref={(el) => { if (el && !el.dataset.visto) { el.dataset.visto = '1'; el.scrollIntoView({ block: 'center', behavior: 'smooth' }) } }} className="boton grande acceso-medio rojizo llamado-321" onClick={apagarLlamado321}>
+              {['弾', '進', '斬', '忍', '鍛', '志'].map((k, i) => <span key={k} className={`l321-icono l321-i${i + 1}`} aria-hidden>{simbolo(k)}</span>)}
+              <span className="l321-texto">{ICONO_321}3 · 2 · 1</span>
+              <span className="l321-sub">Tocá y arrancá</span>
+            </Link>
+          ) : (
           <Link to="/321" className={`boton grande acceso-medio ${usadoHoy('321', hoy) ? 'hecha' : 'rojizo'}`} {...brillo(usadoHoy('321', hoy) ? 'hecho' : 'pendiente', 5, conBrillo)}>{usadoHoy('321', hoy) ? ICONO_OK : ICONO_321}3 · 2 · 1</Link>
+          )}
           <Link to="/siguiente" className={`boton grande acceso-medio ${usadoHoy('siguiente', hoy) ? 'hecha' : 'rojizo'}`} {...brillo(usadoHoy('siguiente', hoy) ? 'hecho' : 'pendiente', 6, conBrillo)}>{usadoHoy('siguiente', hoy) ? ICONO_OK : ICONO_SIG}Siguiente acción</Link>
         </div>
       </div>
 
       {/* Series rápidas: flexiones al salir del taller, dominadas en la escalera */}
-      {d.contadores.length > 0 && (
+      {usa(ajustes, 'series') && d.contadores.length > 0 && (
         <section className="col" style={{ gap: 8 }} aria-label="Series rápidas">
           <div className="fila entre">
             <span className="seccion-titulo">Series rápidas</span>
@@ -606,7 +618,7 @@ export function Hoy({ hoy }: { hoy: string }) {
       )}
 
       {/* Organización: lo que me toca hoy (tareas de los frentes). */}
-      <TiraOrganizacion hoy={hoy} />
+      {usa(ajustes, 'organizacion') && <TiraOrganizacion hoy={hoy} />}
 
       {/* Juego, Entrenamiento y Calendario ya están en la barra de abajo: no se repiten acá. */}
 
@@ -732,7 +744,7 @@ function FilaPilar({ p, brillo: b, suenio, zona, tic, flash, marcado, destello, 
           </span>
         )
       })()}
-      <span className="estado-ic" aria-hidden>{p.estado === 'cumplido' ? '✓' : p.estado === 'tarde' ? '!' : p.estado === 'omitido' ? '✕' : p.estado === 'descanso' ? '–' : iniciado ? <i className="punto-ambar" /> : ''}</span>
+      <span className="estado-ic" aria-hidden>{p.estado === 'cumplido' ? '✓' : p.estado === 'tarde' ? '!' : p.estado === 'omitido' ? simbolo('✕') : p.estado === 'descanso' ? '–' : iniciado ? <i className="punto-ambar" /> : ''}</span>
       {flash !== undefined && <span className="flash" aria-hidden>+{flash} XP</span>}
       {c && p.estado !== 'descanso' && !esCelu && <span className="mas" role="button" aria-label="Más opciones" onClick={(e) => { e.stopPropagation(); onMas() }}>…</span>}
     </button>
@@ -848,7 +860,7 @@ function iconoEstado(estado: Compromiso['estado']): string {
     case 'completado': return '✓'
     case 'tarde': return '!'
     case 'iniciado': return '●'
-    case 'omitido': return '✕'
+    case 'omitido': return simbolo('✕')
     case 'no_registrado': return '–'
     case 'reprogramado': return '→'
     default: return ''
@@ -963,7 +975,7 @@ function SemanaMetas({ hoy }: { hoy: string }) {
   return (
     <section className="semana-metas simple" aria-label="Metas de la semana">
       <div className="fila entre">
-        <span className="seccion-titulo semana-titulo-simple"><span className="semana-kanji" aria-hidden>的</span>Metas{deHoy.length === 0 && !proxima && <span className="semana-sin">sin metas esta semana</span>}</span>
+        <span className="seccion-titulo semana-titulo-simple"><span className="semana-kanji" aria-hidden>{simbolo('的')}</span>Metas{deHoy.length === 0 && !proxima && <span className="semana-sin">sin metas esta semana</span>}</span>
         <button type="button" className="enlace semana-mas" onClick={() => abrir(hoy)} aria-label="Sumar meta">+ meta</button>
       </div>
       <div className="semana-fila">

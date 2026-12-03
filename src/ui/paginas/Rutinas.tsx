@@ -2,39 +2,76 @@
  * Rutinas de entrenamiento: la lista (A, B, C), el editor de bloques y el
  * mini gráfico de cada ejercicio (peso × repeticiones a lo largo del ciclo).
  */
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { IDEAS_DE_A_POCO, diasDeEleccion, planPorId, type EleccionEntreno } from '../../data/planes'
 import type { BloqueEjercicio, BloqueRutina, Rutina, SerieHecha, SesionEntreno } from '../../data/tipos'
 import { nombreDiaSemana } from '../../domain/fechas'
-import { corregirSerie, guardarRutina, historialEjercicio, kg, listarRutinas, obtenerRutina, sesionEnCurso, type PuntoEjercicio } from '../../services/entreno'
+import { aplicarEleccionEntreno, mismoNombreEnOtraRutina, sumarBloqueARutinas, borrarRutina, corregirSerie, crearRutina, diasDeRutinas, guardarRutina, historialEjercicio, igualarDiasEntrenar, kg, listarRutinas, obtenerRutina, sesionEnCurso, type PuntoEjercicio } from '../../services/entreno'
 import { db } from '../../data/db'
 import { fechaLegible } from '../../domain/fechas'
 import { nuevoId } from '../../services/reloj'
 import { Atras, DiasSemana, Hoja, Tarjeta } from '../componentes'
+import { ComoEmpezar, diasCortos, nombreEleccion } from '../ComoEmpezar'
 import { avisar, mutar, useDatos } from '../estado'
+import { useFunciones } from '../funciones'
 
 function dias(d: number[]): string {
-  return [...d].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => nombreDiaSemana(x, true)).join(' y ')
+  const n = [...d].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => nombreDiaSemana(x, true))
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}` : n.join('')
 }
 
+const IDEAS_OCULTAS = 'rutinas-ideas-ocultas'
+
 export function Rutinas() {
-  const datos = useDatos(() => listarRutinas(true), [])
+  const usaF = useFunciones()
+  const datos = useDatos(async () => {
+    const rutinas = await listarRutinas(true)
+    const entreno = await db().acciones.get('entrenamiento')
+    return { rutinas, diasRutinas: await diasDeRutinas(), pilar: entreno?.activa && entreno.pilar ? entreno.dias : null }
+  }, [])
+  const navegar = useNavigate()
+  const [elegir, setElegir] = useState(false)
+  const [ideasOcultas, setIdeasOcultas] = useState(() => { try { return localStorage.getItem(IDEAS_OCULTAS) === '1' } catch { return false } })
+  const d = datos.datos
+  const rutinas = d?.rutinas ?? []
+  const nueva = async () => {
+    const r = await mutar(() => crearRutina())
+    navegar(`/mas/rutinas/${r.id}`)
+  }
+  const ocultarIdeas = () => { setIdeasOcultas(true); try { localStorage.setItem(IDEAS_OCULTAS, '1') } catch { /* sin almacenamiento */ } }
+  const distintos = !!d?.pilar && d.diasRutinas.length > 0 && [...d.pilar].sort().join() !== [...d.diasRutinas].sort().join()
+  const conEjemplo = rutinas.some((r) => r.id === 'rutina-ejemplo' && r.activa)
   return (
     <>
       <Atras a="/mas" texto="Más" />
       <h1>Mis rutinas</h1>
-      <p className="texto-2 chico">Tus 3 rutinas, cada una 2 veces por semana. Tocá una para ver y editar sus bloques, ejercicios y días. Los cambios valen desde el próximo entreno.</p>
+      <p className="texto-2 chico">{rutinas.length ? `${rutinas.length === 1 ? 'Tu rutina' : `Tus ${rutinas.length} rutinas`}, cada una con sus días. Tocá una para ver y editar sus bloques, ejercicios y días. Los cambios valen desde el próximo entreno.` : 'Todavía no tenés rutinas. Sumá una y armala a tu manera, o elegí un plan listo.'}</p>
       <Link to="/mas/rutinas/historial" className="tarjeta rutina-item">
         <div className="fila entre"><h2>Historial de entrenos</h2><span aria-hidden>›</span></div>
         <span className="texto-2 chico">Todos los entrenos quedan guardados, aunque ese día bajes reps o peso. Ahí podés corregir una serie mal anotada.</span>
       </Link>
-      {(datos.datos ?? []).map((r) => {
+      {distintos && (
+        <Tarjeta compacta>
+          <span className="texto-2 chico">Tu pilar Entrenar toca <b>{diasCortos(d!.pilar!)}</b>, pero tus rutinas son <b>{diasCortos(d!.diasRutinas)}</b>.</span>
+          <button className="boton chico" onClick={async () => { await mutar(() => igualarDiasEntrenar()); avisar(`Entrenar: ${diasCortos(d!.diasRutinas)}`, { tipo: 'ok' }) }}>Usar los días de mis rutinas</button>
+        </Tarjeta>
+      )}
+      {usaF('ideasRutina') && conEjemplo && !ideasOcultas && (
+        <Tarjeta compacta>
+          <b>Ideas para ir agrandándola</b>
+          <ul className="texto-2 chico rutinas-ideas">{IDEAS_DE_A_POCO.map((x) => <li key={x}>{x}</li>)}</ul>
+          <span className="texto-3 chico">Son solo ideas: vos decidís cuándo.</span>
+          <button className="boton chico suave" onClick={ocultarIdeas}>Ocultar ideas</button>
+        </Tarjeta>
+      )}
+      {rutinas.map((r) => {
         const ej = r.bloques.filter((b): b is BloqueEjercicio => b.tipo === 'ejercicio')
         return (
           <Link key={r.id} to={`/mas/rutinas/${r.id}`} className="tarjeta rutina-item">
             <div className="fila entre">
               <h2>{r.nombre.split(' · ')[0]}</h2>
-              <span className="texto-3 chico">{dias(r.dias)} · ~{r.minutos} min</span>
+              <span className="texto-3 chico">{r.dias.length ? dias(r.dias) : 'Sin días'} · ~{r.minutos} min</span>
             </div>
             <span className="texto-2">{r.nombre.split(' · ')[1] ?? ''}</span>
             <div className="chips-mini">{ej.map((e) => <span key={e.id}>{e.nombre}</span>)}</div>
@@ -42,8 +79,56 @@ export function Rutinas() {
           </Link>
         )
       })}
-      <Link to="/entreno" className="boton primario grande ancho">Empezar entreno</Link>
+      <div className="rutinas-acciones">
+        <button className="boton" onClick={nueva}>+ Nueva rutina</button>
+        <button className="boton" onClick={() => setElegir(true)}>Elegir cómo empezar</button>
+      </div>
+      {rutinas.length > 0 && <Link to="/entreno" className="boton primario grande ancho">Empezar entreno</Link>}
+      <Hoja abierta={elegir} onCerrar={() => setElegir(false)} titulo="Elegir cómo empezar">
+        {elegir && <ElegirComoEmpezar hay={rutinas.length} onListo={() => setElegir(false)} />}
+      </Hoja>
     </>
+  )
+}
+
+/** Hoja para cargar un plan, la rutina cortita o empezar de cero. Si ya hay rutinas, confirma antes de reemplazarlas. */
+function ElegirComoEmpezar({ hay, onListo }: { hay: number; onListo: () => void }) {
+  const [e, setE] = useState<EleccionEntreno>({ modo: 'plan', planId: 'plan-nay' })
+  const [confirmar, setConfirmar] = useState(false)
+  const [igualar, setIgualar] = useState(true)
+  const dias = diasDeEleccion(e)
+  const aplicar = async (reemplazar: boolean) => {
+    try {
+      const r = await mutar(() => aplicarEleccionEntreno(e, { reemplazar, igualarDias: igualar && !!dias }))
+      avisar(e.modo === 'cero' ? 'Listo: sin rutinas. Sumá la primera con «+ Nueva rutina».' : `${nombreEleccion(e)}: ${r.cargadas === 1 ? '1 rutina cargada' : `${r.cargadas} rutinas cargadas`}`, { tipo: 'ok' })
+      onListo()
+    } catch (x) {
+      avisar(x instanceof Error ? x.message : String(x), { tipo: 'bajo' })
+    }
+  }
+  if (confirmar) {
+    const plan = e.modo === 'plan' ? planPorId(e.planId) : undefined
+    return (
+      <div className="col" style={{ gap: 10 }}>
+        <p>{e.modo === 'cero' ? `¿Borrar tus ${hay === 1 ? 'rutina' : `${hay} rutinas`} y empezar desde cero?` : `Ya tenés ${hay === 1 ? '1 rutina' : `${hay} rutinas`}. ¿Qué hacemos con ${hay === 1 ? 'ella' : 'ellas'}?`}</p>
+        <p className="texto-2 chico">Tus entrenos, récords e historial quedan guardados igual.</p>
+        {dias && (
+          <button className={`boton chico ${igualar ? 'ok' : ''}`} aria-pressed={igualar} onClick={() => setIgualar(!igualar)}>
+            {igualar ? '✓ ' : ''}Pasar el pilar Entrenar a {diasCortos(dias)}
+          </button>
+        )}
+        {e.modo !== 'cero' && <button className="boton primario" onClick={() => aplicar(false)}>Sumar {plan ? 'el plan' : 'la rutina'} a las mías</button>}
+        <button className={`boton ${e.modo === 'cero' ? 'primario' : ''}`} onClick={() => aplicar(true)}>{e.modo === 'cero' ? 'Sí, empezar desde cero' : 'Reemplazar mis rutinas'}</button>
+        <button className="boton suave" onClick={() => setConfirmar(false)}>‹ Volver</button>
+      </div>
+    )
+  }
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <ComoEmpezar valor={e} onChange={setE} />
+      <p className="ayuda">Después podés editar todo: días, ejercicios, series y pesos.</p>
+      <button className="boton primario" onClick={() => (hay > 0 ? setConfirmar(true) : aplicar(true))}>{e.modo === 'cero' ? 'Seguir' : 'Cargar'}</button>
+    </div>
   )
 }
 
@@ -53,10 +138,65 @@ export function EditarRutina() {
   const [r, setR] = useState<Rutina | null>(null)
   const [abierto, setAbierto] = useState<string | null>(null)
   const [grafico, setGrafico] = useState<BloqueEjercicio | null>(null)
-  useEffect(() => { if (datos.datos) setR(datos.datos) }, [datos.datos])
+  const [borrar, setBorrar] = useState(false)
+  const navegar = useNavigate()
+  // Se carga una sola vez por rutina (si no, cada guardado automático pisaría lo que estás escribiendo).
+  // Si quedó un borrador sin guardar (se apagó el celu, se cerró la app), se retoma ese.
+  const cargada = useRef<string | null>(null)
+  const ultimo = useRef<string>('')
+  const pendiente = useRef<{ x: Rutina; json: string } | null>(null)
+  useEffect(() => {
+    if (!datos.datos || cargada.current === datos.datos.id) return
+    cargada.current = datos.datos.id
+    ultimo.current = JSON.stringify(datos.datos)
+    setR(leerBorrador(datos.datos.id) ?? datos.datos)
+  }, [datos.datos])
+  const [guardado, setGuardado] = useState<{ estado: 'listo' | 'guardando' | 'error'; texto?: string }>({ estado: 'listo' })
+  // Guardado automático: el borrador va al instante al teléfono y la rutina se guarda 1 s después del último cambio.
+  useEffect(() => {
+    if (!r) return
+    const json = JSON.stringify(r)
+    if (json === ultimo.current) return
+    guardarBorrador(r)
+    pendiente.current = { x: r, json }
+    setGuardado({ estado: 'guardando' })
+    const t = window.setTimeout(() => void guardarYa(r, json), 1000)
+    const alSalir = () => { if (document.visibilityState === 'hidden') { window.clearTimeout(t); void guardarYa(r, json) } }
+    document.addEventListener('visibilitychange', alSalir)
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', alSalir) }
+  }, [r])
+  // Al salir de la pantalla antes del segundo, se guarda igual.
+  useEffect(() => () => { const p = pendiente.current; if (p) void guardarRutina(p.x).then(() => borrarBorrador(p.x.id)).catch(() => {}) }, [])
+  const guardarYa = async (x: Rutina, json: string) => {
+    if (json === ultimo.current) return
+    try {
+      await mutar(() => guardarRutina(x))
+      ultimo.current = json
+      if (pendiente.current?.json === json) pendiente.current = null
+      borrarBorrador(x.id)
+      setGuardado({ estado: 'listo' })
+    } catch (e) {
+      // Queda el borrador en el teléfono; se guarda solo apenas se corrija.
+      setGuardado({ estado: 'error', texto: e instanceof Error ? e.message : String(e) })
+    }
+  }
   const [enCurso, setEnCurso] = useState(false)
+  // Ejercicios enlazados: las otras rutinas (para «🔗 En N rutinas», «Sumar a otra rutina» y «¿Es el mismo?»).
+  const otras = useDatos(async () => (await listarRutinas(true)).filter((x) => x.id !== id), [id])
+  const [sumar, setSumar] = useState<{ bloqueId: string; elegidas: string[] } | null>(null)
+  const [mismo, setMismo] = useState<{ bloqueId: string; rutina: Rutina; bloque: BloqueRutina } | null>(null)
   useEffect(() => { void sesionEnCurso().then((s) => setEnCurso(!!s && s.rutinaId === id)) }, [id])
+  if (!r && datos.datos === undefined && !datos.cargando) return <><Atras a="/mas/rutinas" texto="Rutinas" /><p className="vacio">Esta rutina ya no está.</p></>
   if (!r) return <p className="vacio">Cargando…</p>
+  const confirmarBorrar = async () => {
+    try {
+      const como = await mutar(() => borrarRutina(r.id))
+      avisar(como === 'eliminada' ? 'Rutina borrada' : 'Rutina borrada. Sus entrenos siguen en el historial.', { tipo: 'ok' })
+      navegar('/mas/rutinas')
+    } catch (e) {
+      avisar(e instanceof Error ? e.message : String(e), { tipo: 'bajo' })
+    }
+  }
   const cambiarBloque = (bid: string, cambios: Partial<BloqueRutina>) => setR({ ...r, bloques: r.bloques.map((b) => (b.id === bid ? ({ ...b, ...cambios } as BloqueRutina) : b)) })
   const mover = (i: number, delta: number) => {
     const j = i + delta
@@ -64,6 +204,30 @@ export function EditarRutina() {
     const b = [...r.bloques]
     ;[b[i], b[j]] = [b[j], b[i]]
     setR({ ...r, bloques: b })
+  }
+  const enlazadaEn = (bid: string) => (otras.datos ?? []).filter((x) => x.bloques.some((b) => b.id === bid))
+  const revisarNombre = async (b: BloqueRutina) => {
+    if (enlazadaEn(b.id).length) return
+    const m = await mismoNombreEnOtraRutina(r.id, b)
+    if (m) setMismo({ bloqueId: b.id, ...m })
+  }
+  const enlazar = () => {
+    if (!mismo) return
+    setR({ ...r, bloques: r.bloques.map((b) => (b.id === mismo.bloqueId ? mismo.bloque : b)) })
+    setAbierto(mismo.bloque.id)
+    avisar(`Enlazado con ${mismo.rutina.nombre}: se actualizan juntos.`, { tipo: 'ok' })
+    setMismo(null)
+  }
+  const confirmarSumar = async () => {
+    if (!sumar) return
+    try {
+      await mutar(() => guardarRutina(r))
+      const n = await mutar(() => sumarBloqueARutinas(r.id, sumar.bloqueId, sumar.elegidas))
+      avisar(n === 1 ? 'Sumado a 1 rutina: quedan enlazados.' : `Sumado a ${n} rutinas: quedan enlazados.`, { tipo: 'ok' })
+      setSumar(null)
+    } catch (e) {
+      avisar(e instanceof Error ? e.message : String(e), { tipo: 'bajo' })
+    }
   }
   const quitar = (bid: string) => setR({ ...r, bloques: r.bloques.filter((b) => b.id !== bid) })
   const agregar = (tipo: BloqueRutina['tipo'] = 'ejercicio') => {
@@ -80,14 +244,6 @@ export function EditarRutina() {
     setR({ ...r, bloques: b })
     setAbierto(nuevo.id)
   }
-  const guardar = async () => {
-    try {
-      await mutar(() => guardarRutina(r))
-      avisar('Rutina guardada', { tipo: 'ok' })
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : String(e), { tipo: 'bajo' })
-    }
-  }
   return (
     <>
       <Atras a="/mas/rutinas" texto="Rutinas" />
@@ -95,7 +251,7 @@ export function EditarRutina() {
         <div className="campo"><label>Nombre</label><input value={r.nombre} onChange={(e) => setR({ ...r, nombre: e.target.value })} /></div>
         <div className="campo"><label>Días</label><DiasSemana valor={r.dias} onChange={(v) => setR({ ...r, dias: v })} /></div>
         <div className="rejilla-2">
-          <div className="campo"><label>Duración (min)</label><input type="number" inputMode="numeric" value={r.minutos} onChange={(e) => setR({ ...r, minutos: Number(e.target.value) })} /></div>
+          <div className="campo"><label>Duración (min)</label><input type="number" inputMode="numeric" value={r.minutos} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setR({ ...r, minutos: Number(e.target.value) })} /></div>
           <div className="campo"><label>Activa</label><button className={`boton ${r.activa ? 'ok' : ''}`} onClick={() => setR({ ...r, activa: !r.activa })}>{r.activa ? 'Sí' : 'Pausada'}</button></div>
         </div>
       </Tarjeta>
@@ -107,11 +263,14 @@ export function EditarRutina() {
               <button className="crece bloque-ed-cab" onClick={() => setAbierto(abierto === b.id ? null : b.id)}>
                 <span className="texto-3 mono chico">{i + 1}</span> <b>{b.nombre}</b>
                 <span className="texto-3 chico"> · {descripcion(b)}</span>
+                {enlazadaEn(b.id).length > 0 && <span className="enlace-chip">🔗 En {enlazadaEn(b.id).length + 1} rutinas</span>}
               </button>
               <button className="boton chico suave" aria-label="Subir" onClick={() => mover(i, -1)} disabled={i === 0}>↑</button>
               <button className="boton chico suave" aria-label="Bajar" onClick={() => mover(i, 1)} disabled={i === r.bloques.length - 1}>↓</button>
             </div>
-            {abierto === b.id && <EditorBloque b={b} onCambio={(c) => cambiarBloque(b.id, c)} onQuitar={() => quitar(b.id)} onGrafico={b.tipo === 'ejercicio' ? () => setGrafico(b) : undefined} />}
+            {abierto === b.id && <EditorBloque b={b} onCambio={(c) => cambiarBloque(b.id, c)} onQuitar={() => quitar(b.id)} onGrafico={b.tipo === 'ejercicio' ? () => setGrafico(b) : undefined}
+              enlazadas={enlazadaEn(b.id).map((x) => x.nombre)} onNombreListo={() => void revisarNombre(b)}
+              onSumar={(b.tipo === 'ejercicio' || b.tipo === 'temporizador') && (otras.datos ?? []).some((x) => !x.bloques.some((y) => y.id === b.id)) ? () => setSumar({ bloqueId: b.id, elegidas: [] }) : undefined} />}
           </div>
         ))}
       </div>
@@ -122,7 +281,45 @@ export function EditarRutina() {
         <button className="boton" onClick={() => agregar('casilla')}>+ Casilla</button>
       </div>
       <p className="ayuda">Los cambios valen desde el próximo entreno.{enCurso ? ' Tenés esta rutina en curso: si la cambiás ahora, el entreno de hoy ya toma los cambios.' : ''}</p>
-      <button className="boton primario grande ancho" onClick={guardar}>Guardar rutina</button>
+      <p className={`guardado-auto ${guardado.estado}`} role="status">
+        {guardado.estado === 'listo' ? '✓ Se guarda solo' : guardado.estado === 'guardando' ? 'Guardando…' : `Sin guardar: ${guardado.texto}. Lo que escribiste queda en el teléfono hasta que lo corrijas.`}
+      </p>
+      <button className="boton suave ancho" onClick={() => setBorrar(true)}>Borrar rutina</button>
+      <Hoja abierta={borrar} onCerrar={() => setBorrar(false)} titulo="¿Borrar esta rutina?">
+        <div className="col" style={{ gap: 10 }}>
+          <p>«{r.nombre}» deja de aparecer en tus rutinas y en el entreno.</p>
+          <p className="texto-2 chico">Los entrenos que ya hiciste con ella quedan guardados en el historial, con sus récords.{enCurso ? ' El entreno de hoy, si lo tenés empezado, lo podés terminar igual.' : ''}</p>
+          <button className="boton primario" onClick={confirmarBorrar}>Sí, borrar</button>
+          <button className="boton suave" onClick={() => setBorrar(false)}>No, dejarla</button>
+        </div>
+      </Hoja>
+      <Hoja abierta={!!sumar} onCerrar={() => setSumar(null)} titulo="Sumar a otra rutina">
+        {sumar && (
+          <div className="col" style={{ gap: 10 }}>
+            <p className="texto-2 chico">Elegí a cuáles. Queda el mismo ejercicio en todas: lo que mejores en una (objetivo, peso, reps) se actualiza en las otras, y el historial es uno solo.</p>
+            {(otras.datos ?? []).filter((x) => !x.bloques.some((y) => y.id === sumar.bloqueId)).map((x) => {
+              const si = sumar.elegidas.includes(x.id)
+              return (
+                <button key={x.id} className={`boton ancho enlace-opcion ${si ? 'ok' : ''}`} aria-pressed={si} onClick={() => setSumar({ ...sumar, elegidas: si ? sumar.elegidas.filter((y) => y !== x.id) : [...sumar.elegidas, x.id] })}>
+                  {si ? '✓ ' : ''}{x.nombre}
+                </button>
+              )
+            })}
+            <p className="ayuda">Se pone en el mismo lugar que acá (por ejemplo, antes del kick boxing); después lo podés mover.</p>
+            <button className="boton primario" disabled={!sumar.elegidas.length} onClick={() => void confirmarSumar()}>Sumar</button>
+          </div>
+        )}
+      </Hoja>
+      <Hoja abierta={!!mismo} onCerrar={() => setMismo(null)} titulo="¿Es el mismo ejercicio?">
+        {mismo && (
+          <div className="col" style={{ gap: 10 }}>
+            <p>«{mismo.bloque.nombre}» ya está en <b>{mismo.rutina.nombre}</b> ({descripcion(mismo.bloque)}).</p>
+            <p className="texto-2 chico">Si es el mismo, se enlazan: toma lo de esa rutina y desde ahora se actualizan juntos, con un solo historial.</p>
+            <button className="boton primario" onClick={enlazar}>Sí, el mismo: se actualiza en las dos</button>
+            <button className="boton" onClick={() => { cambiarBloque(mismo.bloqueId, { separado: true }); setMismo(null) }}>No, es otro</button>
+          </div>
+        )}
+      </Hoja>
       <Hoja abierta={!!grafico} onCerrar={() => setGrafico(null)} titulo={grafico?.nombre}>
         {grafico && <HistorialEjercicio b={grafico} />}
       </Hoja>
@@ -140,13 +337,14 @@ function descripcion(b: BloqueRutina): string {
 }
 
 function Num({ etiqueta, valor, onCambio, paso = 1 }: { etiqueta: string; valor: number | undefined; onCambio: (v: number) => void; paso?: number }) {
-  return <div className="campo"><label>{etiqueta}</label><input type="number" inputMode="decimal" step={paso} value={valor ?? 0} onChange={(e) => onCambio(Number(e.target.value))} /></div>
+  return <div className="campo"><label>{etiqueta}</label><input type="number" inputMode="decimal" step={paso} value={valor ?? 0} onFocus={(e) => e.currentTarget.select()} onChange={(e) => onCambio(Number(e.target.value))} /></div>
 }
 
-function EditorBloque({ b, onCambio, onQuitar, onGrafico }: { b: BloqueRutina; onCambio: (c: Partial<BloqueRutina>) => void; onQuitar: () => void; onGrafico?: () => void }) {
+function EditorBloque({ b, onCambio, onQuitar, onGrafico, enlazadas = [], onSumar, onNombreListo }: { b: BloqueRutina; onCambio: (c: Partial<BloqueRutina>) => void; onQuitar: () => void; onGrafico?: () => void; enlazadas?: string[]; onSumar?: () => void; onNombreListo?: () => void }) {
   return (
     <div className="col" style={{ gap: 8, marginTop: 6 }}>
-      <div className="campo"><label>Nombre</label><input value={b.nombre} onChange={(e) => onCambio({ nombre: e.target.value })} /></div>
+      <div className="campo"><label>Nombre</label><input value={b.nombre} onChange={(e) => onCambio({ nombre: e.target.value })} onBlur={onNombreListo} /></div>
+      {enlazadas.length > 0 && <p className="enlace-aviso">🔗 Es el mismo ejercicio que en {enlazadas.join(', ')}: lo que cambies o mejores acá se actualiza allá también.</p>}
       {b.tipo === 'ejercicio' && (
         <>
           <div className="rejilla-2">
@@ -194,7 +392,8 @@ function EditorBloque({ b, onCambio, onQuitar, onGrafico }: { b: BloqueRutina; o
       )}
       <div className="botonera">
         {onGrafico && <button className="boton" onClick={onGrafico}>Ver progreso</button>}
-        <button className="boton peligro" onClick={onQuitar}>Quitar</button>
+        {onSumar && <button className="boton" onClick={onSumar}>🔗 Sumar a otra rutina</button>}
+        <button className="boton peligro" onClick={onQuitar}>{enlazadas.length ? 'Quitar de esta rutina' : 'Quitar'}</button>
       </div>
     </div>
   )
@@ -255,7 +454,7 @@ export function GraficoEjercicio({ puntos }: { puntos: PuntoEjercicio[] }) {
 export function HistorialEntrenos() {
   const datos = useDatos(async () => {
     const sesiones = (await db().sesionesEntreno.filter((s) => s.estado === 'terminada').toArray()).sort((a, b) => (b.fin ?? b.inicio) - (a.fin ?? a.inicio))
-    const rutinas = new Map((await listarRutinas(true)).map((r) => [r.id, r]))
+    const rutinas = new Map((await listarRutinas(true, true)).map((r) => [r.id, r]))
     return { sesiones, rutinas }
   }, [])
   const [corregir, setCorregir] = useState<{ s: SesionEntreno; x: SerieHecha; b?: BloqueEjercicio } | null>(null)
@@ -319,4 +518,15 @@ function CorregirHistorial({ s, x, b, onListo }: { s: SesionEntreno; x: SerieHec
       <button className="boton primario ancho" onClick={() => void guardar()}>Guardar corrección</button>
     </div>
   )
+}
+
+const CLAVE_BORRADOR = 'rutina-borrador:'
+function leerBorrador(id: string): Rutina | null {
+  try { const t = localStorage.getItem(CLAVE_BORRADOR + id); return t ? (JSON.parse(t) as Rutina) : null } catch { return null }
+}
+function guardarBorrador(r: Rutina): void {
+  try { localStorage.setItem(CLAVE_BORRADOR + r.id, JSON.stringify(r)) } catch { /* sin espacio: queda el guardado normal */ }
+}
+function borrarBorrador(id: string): void {
+  try { localStorage.removeItem(CLAVE_BORRADOR + id) } catch { /* nada */ }
 }

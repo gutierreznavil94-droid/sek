@@ -9,7 +9,7 @@ import { useDatos } from './estado'
 import { VERSION_APP } from '../version'
 import { enModoPrueba, salirModoPrueba } from '../data/modoPrueba'
 import { Companero } from './Companero'
-import { FondoLluvia, type VarianteLluvia } from './FondoLluvia'
+import { FondoLluvia, fijarIntensidadLluvia, type VarianteLluvia } from './FondoLluvia'
 import { useVersion } from './estado'
 
 const ICONOS = {
@@ -22,6 +22,7 @@ const ICONOS = {
 }
 
 import { obtenerAjustes } from '../services/base'
+import { useFunciones } from './funciones'
 import { NOMBRES_FASES_INICIALES } from '../data/semilla'
 
 export function Layout({ hoy }: { hoy: string }) {
@@ -38,7 +39,8 @@ export function Layout({ hoy }: { hoy: string }) {
   // Fondo con lluvia dibujada en Hoy y Calendario (Ajustes → Fondo con lluvia).
   const { pathname } = useLocation()
   const version = useVersion()
-  const lluvia = useDatos(() => obtenerAjustes().then((a) => a.fondoLluvia ?? {}), [version])
+  const usaF = useFunciones()
+  const lluvia = useDatos(() => obtenerAjustes().then((a) => { fijarIntensidadLluvia(a.lluviaIntensidad); return a.fondoLluvia ?? {} }), [version])
   const varianteLluvia = varianteDeRuta(pathname, lluvia.datos ?? {})
   const d = estado.datos
   const e = d?.e
@@ -55,9 +57,9 @@ export function Layout({ hoy }: { hoy: string }) {
         <div className="cabecera-int">
           <div>
             <div className="dia">
-              {e ? (e.noEmpezado ? `Empieza en ${diasFaltan} día${diasFaltan === 1 ? '' : 's'}` : e.terminado ? `Ciclo terminado (día ${e.dia})` : `Día ${e.dia} de ${e.ciclo.duracionDias}`) : '…'}
+              {e ? (e.diaCero ? 'Día 0 ✨' : e.noEmpezado ? `Empieza en ${diasFaltan} día${diasFaltan === 1 ? '' : 's'}` : e.terminado ? `Ciclo terminado (día ${e.dia})` : `Día ${e.dia} de ${e.ciclo.duracionDias}`) : '…'}
             </div>
-            <div className="fecha">{fechaLegible(hoy)}{e?.noEmpezado && <span className="texto-3"> · Día 1: {fechaLegible(e.ciclo.inicio)}</span>}<Link to="/mas" className="texto-3 mono" style={{ fontSize: '0.75rem', marginLeft: 8 }}>v{VERSION_APP}</Link></div>
+            <div className="fecha">{fechaLegible(hoy)}{(e?.noEmpezado || e?.diaCero) && <span className="texto-3"> · Día 1: {fechaLegible(e.ciclo.inicio)}</span>}<Link to="/mas" className="texto-3 mono" style={{ fontSize: '0.75rem', marginLeft: 8 }}>v{VERSION_APP}</Link></div>
           </div>
           <div className="fase" style={{ textAlign: 'right' }}>
             {e && e.ciclo.numero > 1 && <div>Ciclo {e.ciclo.numero}</div>}
@@ -86,7 +88,7 @@ export function Layout({ hoy }: { hoy: string }) {
         {/* Franja de pincel: separa la cabecera de papel del contenido en tinta */}
         <Divisor className="divisor-cabecera" />
       </header>
-      <Desintegracion cabecera={cabRef} conHorario={pathname === '/'} texto={e ? (e.noEmpezado ? `Día 1 en ${diasFaltan} día${diasFaltan === 1 ? '' : 's'}` : e.terminado ? 'Ciclo terminado' : `Día ${e.dia}`) : ''} />
+      <Desintegracion cabecera={cabRef} conHorario={pathname === '/'} texto={e ? (e.diaCero ? 'Día 0' : e.noEmpezado ? `Día 1 en ${diasFaltan} día${diasFaltan === 1 ? '' : 's'}` : e.terminado ? 'Ciclo terminado' : `Día ${e.dia}`) : ''} />
       {lluvia.datos && varianteLluvia && <FondoLluvia variante={varianteLluvia} />}
       <main className="contenido">
         <Outlet />
@@ -95,8 +97,8 @@ export function Layout({ hoy }: { hoy: string }) {
       <nav className="nav" aria-label="Secciones">
         <NavLink to="/" end className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.hoy}Hoy</NavLink>
         <NavLink to="/calendario" className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.calendario}Calendario</NavLink>
-        <NavLink to="/juego" className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.juego}Juego</NavLink>
-        <NavLink to="/sueno" className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.sueno}Sueño</NavLink>
+        {usaF('juego') && <NavLink to="/juego" className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.juego}Juego</NavLink>}
+        {usaF('sueno') && <NavLink to="/sueno" className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.sueno}Sueño</NavLink>}
         <NavLink to="/progreso" className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.progreso}Progreso</NavLink>
         <NavLink to="/mas" className={({ isActive }) => (isActive ? 'activo' : '')}>{ICONOS.mas}Más</NavLink>
       </nav>

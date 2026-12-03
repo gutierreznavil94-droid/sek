@@ -37,6 +37,43 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
+        <!-- Alarmas reales (Más → Alarmas, modo «Alarma»): pantalla completa, sonido y reinicio del celu. -->
+        <activity
+            android:name=".AlarmaActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity=""
+            android:theme="@style/AppTheme.NoActionBar" />
+        <service
+            android:name=".AlarmaServicio"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted|mediaPlayback" />
+        <!-- Tajo encima de la otra app (tema Shinobi): ventana transparente. -->
+        <activity
+            android:name=".TajoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="ar.sek.app.tajo"
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+        <!-- «Apps que te atrapan»: mira el tiempo en las apps elegidas y abre SEK encima al pasarse. -->
+        <service
+            android:name=".VigiaServicio"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Bienestar digital: avisa cuando el usuario pasa el tiempo que eligió en una app" />
+        </service>
+        <receiver android:name=".AlarmaReceptor" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Widgets de la pantalla de inicio. -->
         <receiver android:name=".WidgetChico" android:exported="false" android:label="SEK · chico">
             <intent-filter>
@@ -62,6 +99,22 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Alarma real: pantalla completa con el celu bloqueado y sonido en primer plano hasta Apagar/Posponer. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- «Buscar actualización»: instalar la versión nueva encima (Android lo pregunta la primera vez). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- «Apps que te atrapan»: tiempo de uso por app (el usuario lo activa en Ajustes) y abrir SEK encima. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Para listar las apps del cajón y elegir cuáles mirar. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 </manifest>

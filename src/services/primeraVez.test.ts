@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, usarBaseDePruebas } from '../data/db'
 import { instanteDe } from '../domain/fechas'
-import { TEMAS, TEMAS_PROXIMOS, aplicarTema, rutaTema, saludoDe, temaActivo, temaPorId } from '../temas/temas'
+import { TEMAS, TEMAS_PROXIMOS, TODOS_LOS_TEMAS, adorno, aplicarTema, completarTema, simbolo, rutaTema, saludoDe, temaActivo, temaPorId } from '../temas/temas'
 import { inicializarSiHaceFalta, obtenerAjustes, obtenerIdentidad } from './base'
 import { cicloActivo, iniciarCiclo } from './ciclo'
 import { pilaresDelDia } from './dia'
@@ -135,15 +135,6 @@ describe('temas', () => {
     expect(TEMAS_PROXIMOS.length).toBeGreaterThan(0)
   })
 
-  it('un tema oculto (plantilla «nay») no se ofrece, pero existe y completa lo que le falta con Shinobi', () => {
-    expect(TEMAS.map((t) => t.id)).not.toContain('nay')
-    const n = temaPorId('nay')
-    expect(n.id).toBe('nay')
-    expect(n.oculto).toBe(true)
-    expect(n.sprite).toBe('temas/shinobi/companero/camina.webp')
-    expect(n.saludo).toContain('{personaje}')
-  })
-
   it('un tema desconocido cae en Shinobi y Shinobi no pisa el color', () => {
     expect(temaPorId('no-existe').id).toBe('shinobi')
     aplicarTema('shinobi', 'SEK')
@@ -157,6 +148,38 @@ describe('temas', () => {
     expect(rutaTema('fondos/lluvia.mp4')).toBe('fondos/lluvia.mp4')
     expect(rutaTema('fondos/lluvia.mp4', otro)).toBe('temas/otro/lluvia.mp4')
     expect(saludoDe(otro, 'Lu')).toContain('Soy Shinobi')
+  })
+
+  it('un tema a medio armar se completa con Shinobi (también lo que llega vacío)', () => {
+    const base = temaPorId('shinobi')
+    const t = completarTema({ nombre: 'Nuevo', acento: '#123456', personaje: '' }, 'nuevo', base)
+    expect(t).toMatchObject({ id: 'nuevo', nombre: 'Nuevo', acento: '#123456', personaje: 'Shinobi', sprite: base.sprite, oculto: false })
+    expect(t.vistaPrevia.imagen).toBe(base.vistaPrevia.imagen)
+  })
+
+  it('un tema oculto no aparece en la lista pero se puede seguir usando', () => {
+    for (const t of TODOS_LOS_TEMAS.filter((t) => t.oculto)) {
+      expect(TEMAS.map((x) => x.id)).not.toContain(t.id)
+      expect(temaPorId(t.id).id).toBe(t.id)
+    }
+    expect(temaPorId('shinobi').oculto).toBe(false)
+  })
+
+  it('Shinobi conserva sus adornos: kanjis, cruz, pájaros y corte', () => {
+    const s = temaPorId('shinobi')
+    for (const k of ['食', '掟', '誓', '印', '鍛', '昇', '✕']) expect(simbolo(k, s)).toBe(k)
+    expect(adorno('aves', s)).toBe('pajaros')
+    expect(adorno('cumplir', s)).toBe('corte')
+    expect(s.adornos?.numerosComunes).toBeFalsy()
+    expect(s.vidrio).toBeUndefined()
+  })
+
+  it('un tema puede reemplazar símbolos y adornos', () => {
+    const t = completarTema({ adornos: { aves: 'estrellas', cumplir: 'chispazo', simbolos: { '食': '🍓' } } }, 'otro', temaPorId('shinobi'))
+    expect(simbolo('食', t)).toBe('🍓')
+    expect(simbolo('掟', t)).toBe('掟')
+    expect(adorno('aves', t)).toBe('estrellas')
+    expect(adorno('cumplir', t)).toBe('chispazo')
   })
 })
 
@@ -173,5 +196,50 @@ describe('recomendaciones del creador (4 nov)', () => {
     expect((await db().acciones.get('entrenamiento'))!.horaLimiteInicio).toBe('18:30')
     // Segunda vez: nada que agregar
     expect(await agregarPilaresDelCreador('2026-11-02')).toEqual([])
+  })
+})
+
+describe('primer arranque configurable (7 pasos)', () => {
+  it('guarda series elegidas, sin subida, juego, agua y fruta', async () => {
+    const { seriesDeEntrada, numerosDeNivel } = await import('./primeraVez')
+    const series = seriesDeEntrada().map((s) => (s.id === 'sentadillas' ? { ...s, usar: true, ...numerosDeNivel('sentadillas', 'fuerte') } : s.id === 'dominadas' ? { ...s, usar: false } : s))
+    await configurarPrimeraVez(config({ series, subidaSugerida: false, juego: { semana: 45, finde: 90 }, agua: { usar: false, litros: 2 }, fruta: { usar: true, porDia: 3 } }))
+    const cont = await db().contadores.toArray()
+    const flex = cont.find((c) => c.id === 'flexiones')!
+    expect([flex.activo, flex.cantidadPorToque, flex.seriesPorDia, flex.metaDiaria, flex.sinSubida]).toEqual([true, 5, 4, 20, true])
+    expect(cont.find((c) => c.id === 'sentadillas')).toMatchObject({ activo: true, cantidadPorToque: 20, seriesPorDia: 5, metaDiaria: 100 })
+    expect(cont.find((c) => c.id === 'dominadas')?.activo).toBe(false)
+    const a = await obtenerAjustes()
+    expect([a.limiteJuegoSemana, a.limiteJuegoFinde]).toEqual([45, 90])
+    expect(a.agua?.enHoy).toBe('no')
+    expect(a.fruta).toMatchObject({ usar: true, objetivo1: 3, objetivo2: 4 })
+  })
+
+  it('sin series: ninguna activa y Tensión usa el número fijo', async () => {
+    const { seriesDeEntrada } = await import('./primeraVez')
+    const { configDuelo } = await import('./duelo')
+    await configurarPrimeraVez(config({ series: seriesDeEntrada().map((s) => ({ ...s, usar: false })), repsSinSerie: 12 }))
+    expect((await db().contadores.toArray()).some((c) => c.activo)).toBe(false)
+    expect((await configDuelo('tension')).reps).toBe(12)
+  })
+
+  it('Configurar de nuevo no borra datos y conserva lo que no se tocó de los pilares', async () => {
+    const { configDeEntrada, configurarDeNuevo } = await import('./primeraVez')
+    await configurarPrimeraVez(config({ pilares: PILARES_DEL_CREADOR.map((p) => ({ ...p, dias: [...p.dias] })) }))
+    const ciclo = await cicloActivo()
+    const manga = await db().acciones.get('manga')
+    expect(manga?.minutosExtra).toBe(30)
+    const c = await configDeEntrada('2026-11-04', true)
+    expect(c.nombrePersona).toBe('Lu')
+    expect(c.pilares.map((p) => p.clave).sort()).toEqual(['dibujar', 'dormir', 'entrenar', 'proyecto'])
+    // Cambia solo la hora del proyecto y apaga «Dormir a horario».
+    c.pilares = c.pilares.filter((p) => p.clave !== 'dormir').map((p) => (p.clave === 'proyecto' ? { ...p, horaLimite: '21:30' } : p))
+    c.juego = { semana: 30, finde: 60 }
+    await configurarDeNuevo(c)
+    expect((await cicloActivo())?.id).toBe(ciclo?.id)
+    expect((await db().acciones.get('manga'))?.minutosExtra).toBe(30)
+    expect((await db().acciones.get('empresa'))?.horaLimite).toBe('21:30')
+    expect((await db().acciones.get('acostarse'))?.pilar).toBe(false)
+    expect((await obtenerAjustes()).limiteJuegoSemana).toBe(30)
   })
 })

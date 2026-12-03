@@ -11,13 +11,15 @@
  */
 
 import { db } from '../data/db'
+import { rutinasDeEleccion, type EleccionEntreno } from '../data/planes'
 import { RUTINAS_INICIALES } from '../data/semilla'
 import type { BloqueEjercicio, BloqueRondas, BloqueRutina, FaseDescanso, Rutina, SerieHecha, SesionEntreno, TiempoHecho } from '../data/tipos'
 import { diaSemanaDe, instanteDe, lunesDe, sumarDias, type FechaDia } from '../domain/fechas'
 import { claveXp } from '../domain/xp'
 import { fechaHoy, obtenerAjustes, registrarEvento } from './base'
 import { completarCompromiso, deshacerCompromiso, generarCompromisosDelDia, idCompromiso } from './dia'
-import { ahora } from './reloj'
+import { guardarAccion } from './acciones'
+import { ahora, nuevoId } from './reloj'
 import { anularXp, concederXp } from './xp'
 
 /** +5 por récord: superar las reps actuales con el mismo peso. */
@@ -89,9 +91,10 @@ export async function cargarRutinasIniciales(): Promise<void> {
   }
 }
 
-export async function listarRutinas(incluirInactivas = false): Promise<Rutina[]> {
-  const todas = await db().rutinas.orderBy('orden').toArray()
-  return incluirInactivas ? todas : todas.filter((r) => r.activa)
+/** Rutinas en orden. Las pausadas solo con `incluirInactivas`; las borradas solo con `incluirBorradas` (para el historial). */
+export async function listarRutinas(incluirInactivas = false, incluirBorradas = false): Promise<Rutina[]> {
+  const todas = (await db().rutinas.orderBy('orden').toArray()).filter((r) => incluirBorradas || !r.borrada)
+  return incluirInactivas ? todas : todas.filter((r) => r.activa && !r.borrada)
 }
 
 export async function obtenerRutina(id: string): Promise<Rutina | undefined> {
@@ -117,8 +120,169 @@ export async function guardarRutina(r: Rutina): Promise<void> {
     return !a || a.tipo !== 'ejercicio' || a.peso === b.peso ? b : { ...b, tramoDesde: hoy }
   })
   r = { ...r, bloques }
-  await db().rutinas.put({ ...r, nombre: r.nombre.trim() })
+  await ponerRutina({ ...r, nombre: r.nombre.trim() })
   await registrarEvento({ tipo: antes ? 'editar' : 'crear', entidad: 'rutina', entidadId: r.id, antes, despues: r })
+}
+
+// ---------- Ejercicios enlazados (el mismo en varias rutinas) ----------
+// Un ejercicio enlazado es el MISMO bloque (mismo id) en varias rutinas: el historial, los récords y la
+// progresión se buscan por id, así que salen juntos solos. Lo que cambia en una (objetivo, peso, reps,
+// descanso…) se copia a las otras; solo el lugar en el orden es de cada rutina.
+
+/** Guarda una rutina y copia sus bloques enlazados a las otras rutinas que los tienen. */
+async function ponerRutina(r: Rutina): Promise<void> {
+  const d = db()
+  await d.rutinas.put(r)
+  const mios = new Map(r.bloques.filter((b) => b.tipo === 'ejercicio' || b.tipo === 'temporizador').map((b) => [b.id, b]))
+  if (!mios.size) return
+  for (const otra of await d.rutinas.toArray()) {
+    if (otra.id === r.id || otra.borrada) continue
+    let cambio = false
+    const bloques = otra.bloques.map((b) => {
+      const m = mios.get(b.id)
+      if (!m || m.tipo !== b.tipo || JSON.stringify(m) === JSON.stringify(b)) return b
+      cambio = true
+      return m
+    })
+    if (cambio) await d.rutinas.put({ ...otra, bloques })
+  }
+}
+
+/** Nombre para comparar: sin mayúsculas, tildes ni espacios de más. */
+export function nombreComparable(n: string): string {
+  return n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+/** En cuántas rutinas (activas o pausadas, no borradas) está un bloque enlazado. */
+export async function rutinasConBloque(bloqueId: string): Promise<Rutina[]> {
+  return (await listarRutinas(true)).filter((r) => r.bloques.some((b) => b.id === bloqueId))
+}
+
+/** Un ejercicio de OTRA rutina con el mismo nombre y tipo, todavía sin enlazar (para preguntar «¿Es el mismo?»). */
+export async function mismoNombreEnOtraRutina(rutinaId: string, b: BloqueRutina): Promise<{ rutina: Rutina; bloque: BloqueRutina } | null> {
+  if ((b.tipo !== 'ejercicio' && b.tipo !== 'temporizador') || b.separado) return null
+  const n = nombreComparable(b.nombre)
+  if (!n) return null
+  for (const r of await listarRutinas(true)) {
+    if (r.id === rutinaId) continue
+    const otro = r.bloques.find((x) => x.tipo === b.tipo && x.id !== b.id && !x.separado && nombreComparable(x.nombre) === n)
+    if (otro) return { rutina: r, bloque: otro }
+  }
+  return null
+}
+
+/**
+ * Lugar para un bloque copiado en otra rutina: el mismo que tiene en la de origen. Si en el origen va antes
+ * del kick boxing (rondas) o de estirar (casilla), en el destino también; si no, al final.
+ */
+export function lugarEnRutina(origen: Rutina, bloqueId: string, destino: Rutina): number {
+  const i = origen.bloques.findIndex((b) => b.id === bloqueId)
+  const despues = origen.bloques.slice(i + 1)
+  for (const tipo of ['rondas', 'casilla'] as const) {
+    if (!despues.some((b) => b.tipo === tipo)) continue
+    const j = destino.bloques.findIndex((b) => b.tipo === tipo)
+    if (j >= 0) return j
+  }
+  return destino.bloques.length
+}
+
+/** «Sumar a otra rutina»: copia el bloque (mismo id, queda enlazado) a las rutinas elegidas. */
+export async function sumarBloqueARutinas(origenId: string, bloqueId: string, destinos: string[]): Promise<number> {
+  const d = db()
+  const origen = await d.rutinas.get(origenId)
+  const b = origen?.bloques.find((x) => x.id === bloqueId)
+  if (!origen || !b) throw new Error('Guardá la rutina antes de sumar el ejercicio')
+  let n = 0
+  for (const id of destinos) {
+    const r = await d.rutinas.get(id)
+    if (!r || r.bloques.some((x) => x.id === bloqueId)) continue
+    const bloques = [...r.bloques]
+    bloques.splice(lugarEnRutina(origen, bloqueId, r), 0, b)
+    const despues = { ...r, bloques }
+    await d.rutinas.put(despues)
+    await registrarEvento({ tipo: 'editar', entidad: 'rutina', entidadId: r.id, antes: r, despues, motivo: `Sumar ${b.nombre} (enlazado con ${origen.nombre})` })
+    n++
+  }
+  return n
+}
+
+/** Suma una rutina vacía al final de la lista (se arma en el editor). */
+export async function crearRutina(nombre = 'Nueva rutina', dias: number[] = []): Promise<Rutina> {
+  const d = db()
+  const orden = Math.max(0, ...(await d.rutinas.toArray()).map((r) => r.orden)) + 1
+  const r: Rutina = { id: nuevoId('rutina'), nombre, dias: [...dias], bloques: [], minutos: 30, orden, activa: true, creado: ahora() }
+  await d.rutinas.put(r)
+  await registrarEvento({ tipo: 'crear', entidad: 'rutina', entidadId: r.id, despues: r })
+  return r
+}
+
+/**
+ * Borra una rutina. Si tiene entrenos guardados no se elimina: queda marcada
+ * como borrada para que el historial y los récords sigan mostrando sus ejercicios.
+ */
+export async function borrarRutina(id: string, motivo = 'Mis rutinas: borrar'): Promise<'eliminada' | 'guardada para el historial'> {
+  const d = db()
+  const r = await d.rutinas.get(id)
+  if (!r) throw new Error('Esa rutina no existe')
+  const conEntrenos = (await d.sesionesEntreno.where('rutinaId').equals(id).count()) > 0
+  if (conEntrenos) await d.rutinas.put({ ...r, borrada: true, activa: false })
+  else await d.rutinas.delete(id)
+  await registrarEvento({ tipo: 'borrar', entidad: 'rutina', entidadId: id, antes: r, motivo })
+  return conEntrenos ? 'guardada para el historial' : 'eliminada'
+}
+
+/**
+ * Carga las rutinas de una elección (plan completo, de a poco o desde cero).
+ * - `reemplazar`: las rutinas actuales se borran (las que tienen entrenos quedan para el historial).
+ * - `sumar`: se agregan al final; las que ya estaban (mismo plan) no se repiten.
+ * Si una rutina del plan ya existía borrada, vuelve con su historial.
+ * Con `igualarDias`, el pilar Entrenar pasa a los días de las rutinas.
+ */
+export async function aplicarEleccionEntreno(e: EleccionEntreno, opciones: { reemplazar: boolean; igualarDias?: boolean; diasPilar?: number[]; motivo?: string }): Promise<{ cargadas: number; borradas: number }> {
+  const d = db()
+  const entreno = await d.acciones.get('entrenamiento')
+  const nuevas = rutinasDeEleccion(e, opciones.diasPilar ?? entreno?.dias ?? [1, 3, 5])
+  const motivo = opciones.motivo ?? 'Mis rutinas: elegir cómo empezar'
+  const ids = new Set(nuevas.map((r) => r.id))
+  let borradas = 0
+  if (opciones.reemplazar) {
+    for (const r of await listarRutinas(true)) {
+      if (ids.has(r.id)) continue
+      await borrarRutina(r.id, motivo)
+      borradas++
+    }
+  }
+  const actuales = new Map((await d.rutinas.toArray()).map((r) => [r.id, r]))
+  let orden = opciones.reemplazar ? 0 : Math.max(0, ...[...actuales.values()].filter((r) => !r.borrada).map((r) => r.orden))
+  let cargadas = 0
+  for (const r of nuevas) {
+    const antes = actuales.get(r.id)
+    if (!opciones.reemplazar && antes && !antes.borrada) continue
+    const despues: Rutina = { ...r, orden: ++orden, activa: true, creado: antes?.creado ?? ahora() }
+    await d.rutinas.put(despues)
+    await registrarEvento({ tipo: antes ? 'editar' : 'crear', entidad: 'rutina', entidadId: r.id, antes, despues, motivo })
+    cargadas++
+  }
+  if (opciones.igualarDias) await igualarDiasEntrenar()
+  return { cargadas, borradas }
+}
+
+/** Días de todas las rutinas activas, de lunes a domingo. */
+export async function diasDeRutinas(): Promise<number[]> {
+  const dias = new Set((await listarRutinas()).flatMap((r) => r.dias))
+  return [...dias].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+}
+
+/** El pilar Entrenar pasa a los días de las rutinas (si hay alguna con días). Devuelve si cambió. */
+export async function igualarDiasEntrenar(): Promise<boolean> {
+  const entreno = await db().acciones.get('entrenamiento')
+  const dias = await diasDeRutinas()
+  if (!entreno || !dias.length) return false
+  if ([...entreno.dias].sort().join() === [...dias].sort().join()) return false
+  const { creado, ...resto } = entreno
+  void creado
+  await guardarAccion({ ...resto, dias })
+  return true
 }
 
 /** La rutina que toca ese día (la primera activa que incluye el día de la semana). */
@@ -678,7 +842,7 @@ async function actualizarActuales(s: SesionEntreno, rutina: Rutina | undefined):
     if (s1.reps > b.reps) { cambio = true; return { ...b, reps: s1.reps } }
     return b
   })
-  if (cambio) await db().rutinas.put({ ...rutina, bloques })
+  if (cambio) await ponerRutina({ ...rutina, bloques })
 }
 
 /** Al reabrir o reiniciar, la rutina vuelve a las reps actuales y el peso que tenía antes de esa sesión (si es la más reciente). */
@@ -688,7 +852,7 @@ async function restaurarActuales(s: SesionEntreno): Promise<void> {
   const masNueva = (await terminadasDe(rutina.id)).find((x) => x.id !== s.id && x.fecha > s.fecha)
   if (masNueva) return
   const bloques = rutina.bloques.map((b) => (b.tipo === 'ejercicio' && s.base![b.id] ? { ...b, reps: s.base![b.id].reps, peso: s.base![b.id].peso, tramoDesde: s.base![b.id].tramoDesde } : b))
-  await db().rutinas.put({ ...rutina, bloques })
+  await ponerRutina({ ...rutina, bloques })
 }
 
 /** Vuelve a abrir un entreno terminado (por ejemplo para corregir una serie): quita el XP extra y el del pilar. */
@@ -776,7 +940,7 @@ export type ResumenFuerza = {
 export async function resumenFuerza(hoy: FechaDia, inicioCiclo: FechaDia, semanas = 6): Promise<ResumenFuerza> {
   const todas = (await db().sesionesEntreno.filter((s) => s.estado === 'terminada').toArray()).sort((a, b) => (a.fin ?? a.inicio) - (b.fin ?? b.inicio))
   const activas = await listarRutinas()
-  const rutinas = new Map((await listarRutinas(true)).map((r) => [r.id, r]))
+  const rutinas = new Map((await listarRutinas(true, true)).map((r) => [r.id, r]))
   const nombre = (s: SesionEntreno, id: string) => rutinas.get(s.rutinaId)?.bloques.find((b) => b.id === id)?.nombre ?? id
   const records = new Map<string, { nombre: string; marca: Marca; fecha: FechaDia }>()
   const mejoraron = new Set<string>()
@@ -847,13 +1011,18 @@ export function siguienteObjetivo(objetivo: number, segundos: number): number {
   return segundos > objetivo ? objetivo + 1 : objetivo
 }
 
-/** Cambia el objetivo de un cronómetro en todas las rutinas que lo tienen (mismo nombre: es el mismo ejercicio). */
-export async function fijarObjetivoCronometro(nombre: string, segundos: number): Promise<number> {
+/**
+ * Cambia el objetivo de un cronómetro en todas las rutinas que lo tienen: el enlazado (mismo id) y, como
+ * antes, los que se llaman igual (sin contar mayúsculas), salvo los marcados «No, es otro».
+ */
+export async function fijarObjetivoCronometro(nombre: string, segundos: number, bloqueId?: string): Promise<number> {
   const v = Math.max(1, Math.round(segundos))
   const d = db()
+  const n = nombreComparable(nombre)
+  const es = (b: BloqueRutina) => b.tipo === 'temporizador' && b.modo === 'cronometro' && (b.id === bloqueId || (!b.separado && nombreComparable(b.nombre) === n))
   for (const r of await d.rutinas.toArray()) {
-    if (!r.bloques.some((b) => b.tipo === 'temporizador' && b.modo === 'cronometro' && b.nombre === nombre)) continue
-    await d.rutinas.put({ ...r, bloques: r.bloques.map((b) => (b.tipo === 'temporizador' && b.modo === 'cronometro' && b.nombre === nombre ? { ...b, segundos: v } : b)) })
+    if (!r.bloques.some(es)) continue
+    await d.rutinas.put({ ...r, bloques: r.bloques.map((b) => (es(b) ? { ...b, segundos: v } : b)) })
   }
   return v
 }
@@ -875,7 +1044,7 @@ export async function terminarCronometro(id: number, bloqueId: string, peso: num
   const esCrono = b.tipo === 'temporizador' && b.modo === 'cronometro'
   const antes = esCrono ? b.segundos : 0
   const objetivo = esCrono ? siguienteObjetivo(antes, segundos) : antes
-  if (objetivo !== antes) await fijarObjetivoCronometro(b.nombre, objetivo)
+  if (objetivo !== antes) await fijarObjetivoCronometro(b.nombre, objetivo, b.id)
   return { sesion: await guardarSesion(nueva), tiempo, objetivo, subio: objetivo > antes }
 }
 

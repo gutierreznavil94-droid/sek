@@ -5,8 +5,9 @@
  */
 import { rivalArchivado } from '../temas/archivado'
 import { useEffect } from 'react'
+import { useTema } from '../temas/temas'
 import { fechaDe } from '../domain/fechas'
-import { esAndroid, guardarDatosWidget, leerAccionesWidget, rutaDeAtajo } from '../nativo/sek'
+import { esAndroid, guardarDatosWidget, guardarTemaNativo, leerAccionesWidget, rutaDeAtajo } from '../nativo/sek'
 import { buscarActualizacion, tocaRevisarHoy } from '../services/actualizacion'
 import { tomarAgua } from '../services/agua'
 import { obtenerAjustes } from '../services/base'
@@ -18,7 +19,11 @@ import { aplicarAccionesWidget, datosWidget } from '../services/widgets'
 import { animar } from './animaciones/motor'
 import { pedirBatalla } from './Batalla'
 import { avisar, mutar, useVersion } from './estado'
+import { sincronizarVigia } from '../services/juegoCelu'
 import { instalarActualizacion } from './actualizar'
+import { pedirLlamado321 } from './llamado321'
+import { pedirFraseDuda } from './FraseDuda'
+import { temaActivo } from '../temas/temas'
 
 async function hoyYZona() {
   const a = await obtenerAjustes()
@@ -54,6 +59,17 @@ async function atenderAtajo(ruta: string) {
     pedirBatalla(r.batalla)
     return
   }
+  // «Apps que te atrapan»: te pasaste en otra app. Shinobi: la mano de Tensión; otros temas: la frase.
+  if (ruta.startsWith('tension|')) {
+    const [, nombre, min] = ruta.split('|')
+    window.location.hash = '#/'
+    // Vuelve a Hoy con el 3·2·1 brillando en el centro (Navil: no a Tensión). En temas subidos, antes la frase.
+    if (temaActivo().propio) pedirFraseDuda()
+    pedirLlamado321()
+    avisar(`Llevás ${min} min en ${nombre}. Tocá el 3 · 2 · 1 y arrancá.`, { tipo: 'bajo', duracionMs: 12_000 })
+    return
+  }
+  if (ruta === 'vigia') { window.location.hash = '#/mas/apps-que-atrapan'; return }
   if (ruta === 'revision') { window.location.hash = '#/revision'; return }
   // Widget y acceso directo «Tareas»: abre el módulo de Tareas (Organización).
   if (ruta === 'tareas') { window.location.hash = '#/organizacion'; return }
@@ -85,16 +101,28 @@ export function PuenteAndroid({ listo }: { listo: boolean }) {
     if (!android || !listo) return
     void alAbrir().catch(() => {})
     void revisarVersion()
+    // «Apps que te atrapan»: la config vive en los ajustes (y en la copia); se le pasa a Android al abrir.
+    void sincronizarVigia().catch(() => {})
     const alVolver = () => { if (document.visibilityState === 'visible') void alAbrir().catch(() => {}) }
     document.addEventListener('visibilitychange', alVolver)
     window.addEventListener('sek-atajo', alVolver)
     return () => { document.removeEventListener('visibilitychange', alVolver); window.removeEventListener('sek-atajo', alVolver) }
   }, [android, listo])
 
+  // Imágenes del tema para widgets y alarma (solo cuando cambia el tema).
+  const tema = useTema()
+  useEffect(() => {
+    if (!android || !listo) return
+    void guardarTemaNativo({ id: tema.id, fondos: tema.widget?.fondos ?? [], alarma: tema.widget?.alarma })
+    // El Tajo encima de otras apps solo con el tema Shinobi: se vuelve a mandar la config al cambiar de tema.
+    void sincronizarVigia().catch(() => {})
+  }, [android, listo, tema])
+
   // Los widgets se actualizan después de cada cambio (con una pausa chica para juntar varios).
   useEffect(() => {
     if (!android || !listo) return
-    const id = window.setTimeout(() => { void hoyYZona().then(({ hoy }) => datosWidget(hoy)).then(guardarDatosWidget).catch(() => {}) }, 800)
+    // Y Android se entera de lo manual de juego y los límites (para el Tajo dentro del juego).
+    const id = window.setTimeout(() => { void hoyYZona().then(({ hoy }) => datosWidget(hoy)).then(guardarDatosWidget).catch(() => {}); void sincronizarVigia().catch(() => {}) }, 800)
     return () => window.clearTimeout(id)
   }, [android, listo, version])
 

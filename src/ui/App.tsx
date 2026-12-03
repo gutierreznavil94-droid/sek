@@ -28,6 +28,7 @@ import { RecomendacionesCreador } from './paginas/RecomendacionesCreador'
 import { reintentarPendientes } from '../services/recomendaciones'
 import { Sueno } from './paginas/Sueno'
 import { AlarmasTelefono } from './paginas/AlarmasTelefono'
+import { AppsQueAtrapan } from './paginas/AppsQueAtrapan'
 import { Actualizar } from './paginas/Actualizar'
 import { PuenteAndroid } from './PuenteAndroid'
 import { Atributos } from './paginas/Atributos'
@@ -48,6 +49,8 @@ import { Comida, MasComida } from './paginas/Comida'
 import { TemaYNombres } from './paginas/TemaYNombres'
 import { necesitaPrimeraVez } from '../services/primeraVez'
 import { aplicarTema } from '../temas/temas'
+import { cargarTemasPropios } from '../temas/propios'
+import '../temas/propio.css'
 import { Juego } from './paginas/Juego'
 import { Mas } from './paginas/Mas'
 import { Metas } from './paginas/Metas'
@@ -60,6 +63,7 @@ import { RevisionSemanal } from './paginas/RevisionSemanal'
 import { SiguienteAccion } from './paginas/SiguienteAccion'
 import { Organizacion } from './paginas/Organizacion'
 import { recordatorios } from '../reminders/recordatorios'
+import { FraseDelDiaCapa } from './FraseDuda'
 
 const VerAnimaciones = lazy(() => import('./paginas/VerAnimaciones').then((m) => ({ default: m.VerAnimaciones })))
 
@@ -73,7 +77,7 @@ export function App() {
       try {
         await limpiarRestosDePrueba()
         await inicializarSiHaceFalta()
-        { const a = await obtenerAjustes(); aplicarTema(a.tema, a.nombreApp) }
+        { await cargarTemasPropios(); const a = await obtenerAjustes(); aplicarTema(a.tema, a.nombreApp) }
         if (enModoPrueba() && !(await cicloActivo())) {
           // Prueba: el Día 1 es hoy, con la configuración real copiada.
           const a = await obtenerAjustes()
@@ -163,6 +167,7 @@ export function App() {
       <BatallaCapa />
       <DueloCapa />
       <TensionCapa />
+      <FraseDelDiaCapa />
       <CaidaCapa />
       <CapaXpPerdida />
       <RivalCapa />
@@ -221,6 +226,7 @@ function Rutas() {
   }
   return (
     <Routes>
+      <Route path="/configurar" element={<PrimeraVez hoy={hoy} deNuevo />} />
       <Route element={<Layout hoy={hoy} />}>
         <Route path="/" element={<Hoy hoy={hoy} />} />
         <Route path="/calendario" element={<Calendario hoy={hoy} />} />
@@ -240,6 +246,7 @@ function Rutas() {
         <Route path="/mas/rutinas/historial" element={<HistorialEntrenos />} />
         <Route path="/mas/rutinas/:id" element={<EditarRutina />} />
         <Route path="/mas/alarmas" element={<AlarmasTelefono />} />
+        <Route path="/mas/apps-que-atrapan" element={<AppsQueAtrapan />} />
         <Route path="/mas/actualizar" element={<Actualizar />} />
         <Route path="/mas/copia" element={<Copia />} />
         <Route path="/mas/sincronizar" element={<Sincronizar />} />

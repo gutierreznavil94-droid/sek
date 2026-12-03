@@ -1,0 +1,62 @@
+/* Juego usa el estilo de la v0.88.27 (/comun/v88.css) y el del tema; acá van solo los retoques propios. */
+.hoja .error { color: var(--bajo); margin: 0; }
+
+/* ---------- 0.24: la pantalla como la armó Navil ---------- */
+.jg-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.jg-cab .juego-titulo { margin: 0; }
+.jg-iconos { display: flex; gap: 8px; }
+.jg-icono { appearance: none; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--borde); background: var(--fondo-2); color: var(--texto-2); font-size: 1.1rem; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.jg-icono:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* 1 · Fila chica: ensō, «Te quedan», botones */
+.jg-temporizador { display: flex; flex-direction: column; gap: 10px; }
+.jg-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.jg-fila .enso { width: 68px; height: 68px; }
+.jg-centro { display: flex; flex-direction: column; align-items: center; line-height: 1.05; text-align: center; }
+.jg-centro b { font-family: 'Noto Serif JP', Georgia, serif; font-size: 1.15rem; font-variant-numeric: tabular-nums; color: var(--texto); }
+.jg-centro b.reloj { font-size: 0.85rem; }
+.jg-centro b.medio { color: var(--ambar, #e0a23a); }
+.jg-centro b.bajo { color: var(--acento); }
+.jg-centro small { font-size: 0.62rem; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.jg-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jg-queda { font-weight: 600; font-size: 0.95rem; color: var(--verde, #6FAF8E); }
+.jg-queda.cerca { color: var(--ambar, #e0a23a); }
+.jg-queda.superado { color: var(--acento); }
+.jg-botones { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.jg-botones .boton { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; white-space: nowrap; }
+.jg-botones .boton[hidden] { display: none; }
+
+/* 2 · La escena grande, a lo ancho (escena.js) · 5 · Me olvidé de marcar */
+.jg-temporizador .juego-shoji { margin: 0; }
+.jg-olvido { appearance: none; width: 100%; padding: 11px; border-radius: 10px; border: 1px dashed var(--borde); background: transparent; color: var(--texto-2); font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+.jg-olvido:active { background: var(--fondo-2); }
+
+/* 3 · La semana en una tarjeta */
+.jg-semana-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.jg-resumen { font-size: 0.78rem; color: var(--texto-2); }
+.jg-resumen b { color: var(--texto); }
+.jg-resumen b.jg-bien { color: var(--verde, #6FAF8E); }
+.jg-barras { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 120px; margin-top: 18px; }
+.jg-columna { position: relative; height: 100%; }
+.jg-b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 5px 5px 2px 2px; }
+.jg-b.ok { background: var(--verde, #6FAF8E); }
+.jg-b.pasado { background: var(--acento); }
+.jg-b.hoy { background: repeating-linear-gradient(45deg, var(--verde, #6FAF8E) 0 4px, rgba(var(--verde-rgb, 111, 175, 142), 0.55) 4px 8px); }
+.jg-b.sin { background: var(--fondo-3); }
+.jg-min { position: absolute; left: 0; right: 0; text-align: center; font-size: 0.68rem; color: var(--texto-2); font-variant-numeric: tabular-nums; transform: translateY(-3px); }
+.jg-lim { position: absolute; left: -3px; right: -3px; border-top: 2px dashed rgba(var(--papel-rgb, 238, 236, 231), 0.45); pointer-events: none; }
+.jg-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; font-size: 0.68rem; color: var(--texto-3); }
+.jg-leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.7rem; color: var(--texto-3); }
+.jg-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.jg-leyenda .l-ok { background: var(--verde, #6FAF8E); }
+.jg-leyenda .l-pasado { background: var(--acento); }
+.jg-leyenda .l-limite { height: 0; border-radius: 0; border-top: 2px dashed rgba(var(--papel-rgb, 238, 236, 231), 0.45); vertical-align: 3px; }
+
+/* 4 · Historial cerrado */
+.jg-historial-barra { appearance: none; width: 100%; display: flex; justify-content: space-between; align-items: center; background: transparent; border: 0; color: var(--texto); font: inherit; padding: 2px 0; cursor: pointer; text-align: left; }
+.jg-flecha { color: var(--texto-3); transition: transform 0.2s; }
+.jg-historial-barra.abierto .jg-flecha { transform: rotate(90deg); }
+#historial:not([hidden]) { margin-top: 10px; }
+
+/* ⚙ Ajustes del juego: la fila que lleva a «Apps que te atrapan». */
+.jg-apps { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; color: var(--texto); text-decoration: none; background: var(--fondo-2); }
