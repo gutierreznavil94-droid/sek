@@ -472,23 +472,15 @@
     }
   }
 
-  // ---------- Organización: lo que me toca hoy ----------
+  // ---------- Organización: solo un resumen chiquito (0.40, modelo C) ----------
+  // Una línea como Comida: 陣 Organización + dos cajitas (今 lo de hoy, 済 % hecho). Tocándola entrás a Organización.
   function organizacion() {
     const o = d.tarjetas.organizacion
     const el = $('#organizacion')
     if (!o) { el.innerHTML = ''; return }
-    const L = o.limite || 3
-    const m = o.tareas || []
-    el.innerHTML = `<div class="fr fr-solo-tira"><section class="fr-hoy fr-hoy-chica"><div class="fr-hoy-cab"><span class="fr-kj fr-sombra" aria-hidden="true">陣</span><h2 class="fr-subr">Hoy me toca a mí</h2><span class="fr-etq">${m.length ? `${m.length} en total` : ''}</span><a class="fr-pill fr-ver" href="/organizacion">Organización ›</a></div>
-      <div class="fr-mini-lista">${m.length ? m.slice(0, L).map((x, i) => `<div class="fr-tarea fr-pendiente fr-mini-fila"><div class="fr-tx"><span>${esc(x.tarea.texto)}</span><small class="fr-sub">${esc(x.frente.nombre)}${x.tarea.quien === 'alguien' ? ' · ∞ necesito a alguien' : ''}${x.tarea.fecha && x.tarea.fecha < o.hoy ? ' · <span class="fr-vence">atrasada</span>' : ''}</small></div><button class="fr-ok-c fr-btn-ok" data-i="${i}" aria-label="Marcar hecha: ${esc(x.tarea.texto)}"></button></div>`).join('') + (m.length > L ? `<a class="fr-mas fr-mini-mas" href="/organizacion">+${m.length - L} más en Organización</a>` : '') : '<div class="fr-vacio">Nada para hoy ✓</div>'}</div></section></div>`
-    for (const b of el.querySelectorAll('.fr-btn-ok')) {
-      const x = m[Number(b.dataset.i)]
-      b.onclick = seguro(async () => {
-        await api(`/api/dia/organizacion/${idUrl(x.frente.id)}/${idUrl(x.tarea.id)}/hecha`, {})
-        SEK.evento('completar', { elemento: b.closest('.fr-tarea') })
-        setTimeout(() => recargar().catch(error), 650)
-      })
-    }
+    const n = (o.tareas || []).length
+    const hoyCaja = n ? `<span class="fr-cajita-mini fr-roja">今 ${n} hoy</span>` : '<span class="fr-cajita-mini fr-verde">今 listo ✓</span>'
+    el.innerHTML = `<section class="co-tarjeta fina fr-resumen-hoy" aria-label="Organización"><a class="co-tarjeta-link" href="/organizacion"><span class="co-kanji" aria-hidden="true">陣</span><b>Organización</b><span class="fr-resumen-hueco"></span>${hoyCaja}<span class="fr-cajita-mini">済 ${o.porcentaje || 0}%</span><span class="fr-resumen-flecha" aria-hidden="true">›</span></a></section>`
   }
 
   // ---------- Antes del Día 1 y sin ciclo ----------

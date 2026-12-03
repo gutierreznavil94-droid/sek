@@ -301,7 +301,6 @@
         ${pend.length || hechas.length ? `<div class="fr-grupo"><span class="fr-etq">Por hacer · ${pend.length}</span>${pend.map((t) => tareaHTML(f, t)).join('')}${hechas.map((t) => tareaHTML(f, t)).join('')}</div>` : ''}
         ${ideasHTML(f)}
         ${hechasHTML(f)}
-        <div class="fr-grupo"><span class="fr-etq">Nota rápida</span><textarea class="fr-nota" data-nota="${esc(f.id)}" placeholder="Algo para acordarte de este frente…">${esc(f.nota || '')}</textarea></div>
         ${f.tipo === 'sueltas' ? '' : `<div class="fr-acc-f">${f.finalizado ? `<button class="fr-secundario" data-reabrir="${esc(f.id)}">Reabrir frente</button>` : `<button class="fr-secundario" data-finalizar="${esc(f.id)}">${T.I('icono-hecho')} Finalizar frente</button>`}<span class="fr-acc-elim">${confirmarHTML(f) || `<button class="fr-peligro" data-eliminar="${esc(f.id)}">✕ Eliminar frente</button>`}</span></div>`}`
     }
 

@@ -262,3 +262,14 @@ test('pantalla: esconder la cabecera es solo de Organización (Hoy también carg
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, 'pantallas', 'estilo.css'), 'utf8')
   for (const linea of css.split('\n')) if (/\.cabecera|\.dia-mini|main\.contenido/.test(linea) && /[{]/.test(linea)) assert.match(linea, /^\.org-pagina /, linea)
 })
+
+test('0.40: Hoy muestra solo el resumen chiquito (陣 + 今 + 済) y el frente no tiene «Nota rápida»', () => {
+  const fs = require('fs'); const path = require('path')
+  const hoy = fs.readFileSync(path.join(__dirname, '..', 'dia', 'pantallas', 'hoy.js'), 'utf8')
+  assert.match(hoy, /fr-cajita-mini/)
+  assert.match(hoy, /今 \$\{n\} hoy/)
+  assert.match(hoy, /済 \$\{o\.porcentaje/)
+  assert.doesNotMatch(hoy, /fr-mini-lista/)
+  const org = fs.readFileSync(path.join(__dirname, 'pantallas', 'organizacion.js'), 'utf8')
+  assert.doesNotMatch(org, /Nota rápida/)
+})

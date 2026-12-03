@@ -346,8 +346,11 @@
 .fr-agregar-btn { width: 100%; }
 
 /* Mini resumen de lo de hoy en la pantalla Hoy (módulo dia, 0.39): filas finas con el círculo verde */
-.fr-mini-lista { display: flex; flex-direction: column; gap: 6px; }
-.fr-mini-fila { min-height: 44px; padding: 6px 10px; }
-.fr-mini-fila .fr-tx { font-size: 14.5px; }
-.fr-mini-fila .fr-btn-ok { width: 32px; height: 32px; box-shadow: none; }
-.fr-mini-mas { display: block; text-align: center; min-height: 36px; line-height: 36px; text-decoration: none; }
+/* Resumen chiquito en Hoy (0.40, modelo C) */
+.fr-resumen-hoy { margin-top: 0; }
+.fr-resumen-hoy .co-tarjeta-link { gap: 8px; }
+.fr-resumen-hueco { flex: 1; }
+.fr-cajita-mini { flex: none; border: 1px solid var(--borde, #444); color: var(--texto-2); border-radius: 8px; padding: 2px 8px; font-size: .78rem; white-space: nowrap; }
+.fr-cajita-mini.fr-roja { border-color: #C8102E; color: #e2475e; }
+.fr-cajita-mini.fr-verde { border-color: #3fae6a; color: #6fd394; }
+.fr-resumen-flecha { color: var(--texto-3); }

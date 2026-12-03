@@ -38,7 +38,7 @@
 | `tableroHoy(u)` | Todo lo de la pantalla Hoy: lo de `resumenHoy` + `sinCiclo`, `modoSueno`, `feriado`, `fechasClave` de hoy, `horario` (dónde estás ahora), `horas` de la noche, `pasoDejoCelu`, `deAlistarse`, `nivel` (xp) y `tarjetas: { juego, sueno, comida, entreno, habitos, organizacion, desafios }` (el `resumenHoy` de cada módulo). Una tarjeta que falla queda `null`: no rompe Hoy. |
 | `empezarCiclo(u, { inicio?, duracionDias?, diaCero? })` | «Empezar mi ciclo» de una cuenta nueva (llama a `ciclo.iniciarCiclo`). Si ya hay ciclo, no lo pisa. |
 | `dejoCeluDesdeHoy(u)` | «Dejo celu» desde Hoy: antes del Día 1 no registra; le pasa a sueno la línea «3 de 5 pilares · racha 4». |
-| `tareaHecha(u, frente, tarea)` | ✓ de la tira «Hoy me toca a mí» (organizacion.marcarHecha). |
+| `tareaHecha(u, frente, tarea)` | Marca hecha una tarea (organizacion.marcarHecha). Desde la 0.40 Hoy ya no tiene el ✓: solo el resumen chiquito que lleva a Organización. La ruta queda por si se vuelve a usar. |
 | `enModoSueno(u)` / `esPaginaBloqueable(ruta)` | El bloqueo: en modo sueño, toda pantalla (salvo `/sueno/modo`, `/entrar`, la API y los archivos) manda a `/sueno/modo`. Lo usa el `preHandler` de `app.js`. |
 | `esFeriado` / `esDiaDeFinde` / `feriadosEntre` / `marcarFeriado(u, fecha, nombre)` / `quitarFeriado` | Feriados: límite de juego de finde (juego lo recibe con `juego.conectar({ esFeriado })`) y apagan los bloques obligatorios. Vienen cargados los de fecha fija de Argentina hasta 2027 (se pueden quitar). |
 | `agregarFechaClave` / `editarFechaClave` / `borrarFechaClave` / `fechasClaveEntre` | Fechas clave (印): título, nota, anual, hora y hasta. No dan XP. Con hora, son un bloque obligatorio ese día. |
