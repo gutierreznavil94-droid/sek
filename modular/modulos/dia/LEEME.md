@@ -12,6 +12,8 @@
 
 **0.49 (opción C de Navil + «más vidrio»):** las tarjetas de Hoy no laten: borde quieto con un resplandor apenas y fondo de vidrio translúcido (desenfoca la lluvia de atrás). «Ahora toca» con rojo fijo, también un poco por dentro. La lluvia que choca sigue.
 
+**Editar pilares (0.50, opción A de Navil):** mantener apretado un pilar (arriba o chico; Entrenamiento chico sigue abriendo Mis rutinas) abre la hoja con un botoncito «✎ Editar» al lado de la ✕; el editor (misma hoja, «‹» chiquita para volver) cambia nombre, hasta (en Entrenamiento «Empezar hasta»), XP, días, mínimo y extra (el doble) y si está activo, con `PUT /api/dia/acciones/:id` (la XP cambia desde hoy; la condición se acomoda si tenía la hora o los minutos viejos). Lo hecho tiene un ↶ chiquito en la esquina que deshace. Los dobles (mínimo + extra) tienen una barrita mini abajo, adentro del borde (rojo hacia el mínimo, punteado el extra; verde si está hecho).
+
 **Pantalla Hoy (0.27):** cada sección (Pilares, Series, Comida, Forja, 3·2·1, Hoy me toca a mí) va separada con un vidrio oscuro (el trazo de pincel de la izquierda se sacó en la 0.44) que se desvanece a la derecha (`pantallas/hoy.css`, al final).
 
 ## Lo que ofrece su ventanilla

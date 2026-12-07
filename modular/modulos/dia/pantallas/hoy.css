@@ -148,3 +148,22 @@ a.semana-dia { color: inherit; }
 .ahora-toca { animation: none; border-color: rgba(200, 16, 46, 0.6); box-shadow: 0 0 12px 1px rgba(200, 16, 46, 0.18), inset 0 0 18px rgba(200, 16, 46, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(24, 22, 21, 0.55)); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 .ahora-toca .at-kanji { animation: none; text-shadow: 0 0 6px rgba(200, 16, 46, 0.3); }
+
+/* 0.50 · Editar pilares (opción A de Navil): ↶ chiquito en lo hecho, barrita mini de los dobles, «✎ Editar» en la hoja. */
+.pilar-chico, .ahora-toca { position: relative; }
+.pilar-chico.ok .pc-hora { margin-right: 20px; }
+.pc-atras { position: absolute; top: 5px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(var(--verde-rgb, 76, 175, 122), 0.55);
+  background: rgba(20, 30, 22, 0.7); color: #8fd3a2; font-size: 13px; line-height: 20px; text-align: center; }
+.pc-barra { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 3px; display: flex; gap: 2px; pointer-events: none; }
+.pc-barra i { display: block; height: 100%; border-radius: 2px; overflow: hidden; background: rgba(var(--papel-rgb), 0.14); }
+.pc-barra .m { flex: var(--min) 1 0; } .pc-barra .x { flex: var(--ext) 1 0; background: rgba(var(--papel-rgb), 0.06); outline: 1px dashed rgba(var(--papel-rgb), 0.25); outline-offset: -1px; }
+.pc-barra b { display: block; height: 100%; background: #C8102E; border-radius: 2px; }
+.pilar-chico.ok .pc-barra b { background: #8fd3a2; }
+.boton-mini { border: 1px solid rgba(18, 17, 16, 0.4); background: transparent; color: #121110; font-weight: 700; border-radius: 8px; padding: 3px 9px; font-size: 0.82rem; line-height: 1.4; margin-left: auto; margin-right: 8px; }
+.editor-titulo { gap: 8px; align-items: center; } .editor-titulo .boton-mini { margin: 0; } .editor-titulo h2 { margin: 0; }
+.editor-pilar { gap: 9px; } .editor-pilar .campo { margin: 0; }
+.ep-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ep-dias { display: flex; gap: 5px; }
+.ep-dias button { flex: 1; border: 1px solid rgba(var(--papel-rgb), 0.35); border-radius: 8px; padding: 5px 0; background: transparent; color: var(--texto); font: inherit; font-size: 0.85rem; }
+.ep-dias button.on { background: rgba(var(--papel-rgb), 0.9); color: #121110; font-weight: 700; }
+.ep-activo { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; } .ep-activo input { width: auto; }

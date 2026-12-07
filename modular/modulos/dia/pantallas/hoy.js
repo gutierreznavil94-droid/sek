@@ -77,21 +77,41 @@
     return pend.find((p) => p.accion.id === leerAhora()) || pend[0] || null
   }
 
+  /** 0.50 · Barrita mini de los pilares dobles (mínimo + extra), abajo adentro del borde: no agranda la tarjeta. */
+  function barrita(p) {
+    const a = p.accion
+    if (!tieneExtra(a)) return ''
+    const c = p.compromiso
+    const min = hecho(p) ? 100 : Math.min(100, Math.round(((c && c.minutos) || 0) / a.minutosMinimos * 100))
+    const ext = c && c.extra ? 100 : 0
+    return `<span class="pc-barra" aria-hidden="true" style="--min:${a.minutosMinimos};--ext:${a.minutosExtra - a.minutosMinimos}"><i class="m"><b style="width:${min}%"></b></i><i class="x"><b style="width:${ext}%"></b></i></span>`
+  }
+
+  async function deshacerPilar(p) {
+    const c = p.compromiso
+    if (!c) return
+    try {
+      await api(`/api/dia/compromisos/${idUrl(c.id)}/deshacer`, {})
+      avisar(`${p.accion.nombre}: deshecho`)
+      await recargar()
+    } catch (e) { error(e) }
+  }
+
   /** «Ahora toca» sin botones (0.45, opción A de Navil): tocar = hecho (Entrenamiento abre la sesión); mantener = opciones. */
   function tarjetaAhora(p) {
     const pista = p.accion.tipo === 'entrenamiento' ? 'tocá para empezar' : p.accion.tipo === 'comida_plan' ? 'tocá para ver' : 'tocá cuando lo hiciste'
     return `<button type="button" class="ahora-toca" data-ahora aria-label="Ahora toca: ${esc(p.accion.nombre)}. ${pista}. Mantené apretado para más opciones">
       <span class="at-kanji" aria-hidden="true">今</span>
-      <span class="at-texto"><span class="at-et">Ahora toca</span><b>${esc(p.accion.nombre)}</b><small>${hastaPilar(p)} · <span class="at-pista">${pista}</span></small></span></button>`
+      <span class="at-texto"><span class="at-et">Ahora toca</span><b>${esc(p.accion.nombre)}</b><small>${hastaPilar(p)} · <span class="at-pista">${pista}</span></small></span>${barrita(p)}</button>`
   }
 
   function tarjetaChica(p, i) {
     const c = p.compromiso
     if (hecho(p)) {
       const extra = tieneExtra(p.accion) && c && !c.extra ? '<small class="pc-extra">¿+extra?</small>' : c && c.extra ? '<small class="pc-extra">extra ✓</small>' : ''
-      return `<button type="button" class="pilar-chico ok ${p.estado === 'tarde' ? 'tarde' : ''}" data-i="${i}" ${brillo(estadoBrilloPilar(p), i)} aria-label="${esc(p.accion.nombre)} hecho"><span class="pc-nombre">✓ ${esc(p.accion.nombre)}${extra}</span><span class="pc-hora mono">${c && c.finReal ? horaDe(c.finReal) : '✓'}</span></button>`
+      return `<button type="button" class="pilar-chico ok ${p.estado === 'tarde' ? 'tarde' : ''}" data-i="${i}" ${brillo(estadoBrilloPilar(p), i)} aria-label="${esc(p.accion.nombre)} hecho"><span class="pc-nombre">✓ ${esc(p.accion.nombre)}${extra}</span><span class="pc-hora mono">${c && c.finReal ? horaDe(c.finReal) : '✓'}</span><span class="pc-atras" role="button" tabindex="0" data-atras aria-label="Deshacer ${esc(p.accion.nombre)}">↶</span>${barrita(p)}</button>`
     }
-    if (p.estado === 'pendiente') return `<button type="button" class="pilar-chico" data-i="${i}" aria-label="Hacer ahora ${esc(p.accion.nombre)}"><span class="pc-nombre">${esc(p.accion.nombre)}</span><small>${hastaPilar(p)}</small></button>`
+    if (p.estado === 'pendiente') return `<button type="button" class="pilar-chico" data-i="${i}" aria-label="Hacer ahora ${esc(p.accion.nombre)}"><span class="pc-nombre">${esc(p.accion.nombre)}</span><small>${hastaPilar(p)}</small>${barrita(p)}</button>`
     const txt = p.estado === 'omitido' ? 'no cumplido' : 'descanso'
     return `<button type="button" class="pilar-chico apagado" data-i="${i}" ${p.estado === 'descanso' ? 'disabled' : ''} aria-label="${esc(p.accion.nombre)}: ${txt}"><span class="pc-nombre">${esc(p.accion.nombre)}</span><small>${txt}</small></button>`
   }
@@ -130,6 +150,9 @@
         tocarPilar(p, b)
       }
       if (p.accion.tipo === 'entrenamiento') alMantener(b, '/entreno')
+      else alMantenerFn(b, () => detallePilar(p))
+      const atras = b.querySelector('[data-atras]')
+      if (atras) atras.onclick = (e) => { e.stopPropagation(); deshacerPilar(p) }
     }
     const fn = caja.querySelector('[data-noche]')
     if (fn) { fn.onclick = () => { if (fn.dataset.largo) { delete fn.dataset.largo; return } tocarPilar(noche, fn) }; alMantener(fn, '/sueno?ajustes=1') }
@@ -246,6 +269,9 @@
         ${!pendiente ? '<button class="boton peligro ancho" data-a="deshacer">Deshacer</button>' : ''}
       </div>`
     const h = hoja(a.nombre, html)
+    const cerrarBtn = h.el.querySelector('.hoja-titulo .cerrar')
+    cerrarBtn.insertAdjacentHTML('beforebegin', '<button type="button" class="boton-mini editar-pilar" data-editar>✎ Editar</button>')
+    h.el.querySelector('[data-editar]').onclick = () => editarPilar(p, h)
     for (const b of h.el.querySelectorAll('[data-a]')) {
       b.onclick = async () => {
         try {
@@ -262,6 +288,67 @@
           await recargar()
         } catch (e) { error(e) }
       }
+    }
+  }
+
+  /** 0.50 · Editor del pilar (opción A de Navil): en la misma hoja, «‹» chiquita para volver. Guarda en /api/dia/acciones/:id. */
+  async function editarPilar(p, h) {
+    let a = p.accion
+    try { const r = await api('/api/dia/acciones'); a = (r.acciones || []).find((x) => x.id === a.id) || a } catch (e) { /* uso lo que hay */ }
+    const esEntreno = a.tipo === 'entrenamiento'
+    const hasta = esEntreno ? a.horaLimiteInicio || '' : a.horaLimite || ''
+    const DIAS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+    const cuerpo = h.el.querySelector('.hoja-cuerpo')
+    const titulo = h.el.querySelector('.hoja-titulo h2')
+    const antesTitulo = titulo.outerHTML
+    h.el.querySelector('[data-editar]').hidden = true
+    titulo.outerHTML = '<div class="fila editor-titulo"><button type="button" class="boton-mini" data-volver aria-label="Volver">‹</button><h2>Editar pilar</h2></div>'
+    cuerpo.innerHTML = `<form class="editor-pilar col" novalidate>
+      <div class="campo"><label>Nombre</label><input name="nombre" maxlength="60" required value="${esc(a.nombre)}"></div>
+      <div class="ep-fila"><div class="campo"><label>${esEntreno ? 'Empezar hasta' : 'Hasta'}</label><input type="time" name="hasta" value="${esc(hasta)}"></div>
+        <div class="campo"><label>XP</label><input type="number" name="xp" min="0" max="500" inputmode="numeric" value="${a.xp ?? ''}"></div></div>
+      <div class="campo"><label>Días</label><div class="ep-dias">${DIAS.map((l, i) => `<button type="button" class="${a.dias.includes(i) ? 'on' : ''}" data-dia="${i}" aria-pressed="${a.dias.includes(i)}">${l}</button>`).join('')}</div></div>
+      ${a.tipo === 'acostarse' ? '' : `<div class="ep-fila"><div class="campo"><label>Mínimo (min)</label><input type="number" name="minimo" min="0" max="600" inputmode="numeric" value="${a.minutosMinimos ?? ''}"></div>
+        <div class="campo"><label>Extra, el doble (min)</label><input type="number" name="extra" min="0" max="600" inputmode="numeric" value="${a.minutosExtra ?? ''}" placeholder="sin extra"></div></div>`}
+      <label class="ep-activo"><input type="checkbox" name="activa" ${a.activa !== false ? 'checked' : ''}> Pilar activo</label>
+      <button type="submit" class="boton primario ancho">Guardar</button></form>`
+    const form = cuerpo.querySelector('form')
+    for (const b of form.querySelectorAll('[data-dia]')) b.onclick = () => { b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')) }
+    h.el.querySelector('[data-volver]').onclick = () => {
+      h.el.querySelector('.editor-titulo').outerHTML = antesTitulo
+      h.cerrar(); detallePilar(p)
+    }
+    form.onsubmit = async (e) => {
+      e.preventDefault()
+      const f = new FormData(form)
+      const dias = [...form.querySelectorAll('[data-dia].on')].map((b) => Number(b.dataset.dia))
+      const num = (k) => { const v = f.get(k); return v === null || v === '' ? undefined : Number(v) }
+      const nueva = { ...a, nombre: String(f.get('nombre') || '').trim(), dias, activa: f.get('activa') === 'on' }
+      delete nueva.xp
+      const h2 = String(f.get('hasta') || '')
+      if (esEntreno) nueva.horaLimiteInicio = h2 || undefined
+      else { nueva.horaLimite = h2 || null; if (a.tipo === 'acostarse' || a.tipo === 'revision_diaria') nueva.hora = h2 || a.hora }
+      if (a.tipo !== 'acostarse') {
+        const mi = num('minimo'), ex = num('extra')
+        nueva.minutosMinimos = mi || undefined
+        if (esEntreno && mi) nueva.duracionMinutos = mi
+        nueva.minutosExtra = ex && mi && ex > mi ? ex : undefined
+        if (!nueva.minutosExtra) delete nueva.xpExtra
+        if (ex && (!mi || ex <= mi)) return avisar('El extra tiene que ser más minutos que el mínimo.', { tipo: 'bajo' })
+      }
+      if (a.condicion) {
+        let t = a.condicion
+        if (hasta && h2 && hasta !== h2) t = t.split(hasta).join(h2)
+        if (a.minutosMinimos && nueva.minutosMinimos && a.minutosMinimos !== nueva.minutosMinimos) t = t.split(`${a.minutosMinimos} min`).join(`${nueva.minutosMinimos} min`)
+        nueva.condicion = t
+      }
+      const xp = num('xp')
+      try {
+        await api(`/api/dia/acciones/${idUrl(a.id)}`, { ...nueva, ...(xp !== undefined && xp !== a.xp ? { xp } : {}) }, 'PUT')
+        h.cerrar()
+        avisar(`${nueva.nombre}: guardado`, { tipo: 'ok' })
+        await recargar()
+      } catch (err) { error(err) }
     }
   }
 
