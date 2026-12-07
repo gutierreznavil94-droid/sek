@@ -18,6 +18,7 @@
       <button class="boton chico" id="siguiente" aria-label="Mes siguiente">›</button>
       <a class="boton chico cal-horario" href="/horario" aria-label="Mi horario: bloques fijos de la semana">🕒</a>
     </div>
+    <div id="meta-cerca"></div>
     <div class="cal-resumen" id="resumen" aria-live="polite"></div>
     <section class="tarjeta">
       <div class="calendario tinta" id="rejilla"></div>
@@ -33,6 +34,7 @@
         <li><b class="cal-icono marca">印</b>día marcado</li>
         <li><span class="cal-lapida" aria-hidden="true"></span>caída</li>
         <li><b class="cal-icono feriado">祝</b>feriado</li>
+        <li><span class="cal-diana muestra" id="muestra-diana"></span>meta (roja falta, verde cumplida)</li>
         <li><span class="cal-rio muestra"></span>forja cumplida</li>
         <li class="texto-3">Mantené apretado un día para marcarlo</li>
       </ul>

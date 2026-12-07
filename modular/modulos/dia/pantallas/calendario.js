@@ -1,4 +1,5 @@
-// Pantalla Calendario (0.25, como la armó Navil sobre la de la v0.88.27).
+// Pantalla Calendario (0.25, como la armó Navil sobre la de la v0.88.27). 0.43: arriba la meta más cercana con los días que faltan
+// y una diana en cada día con meta (las metas ya no están en Hoy).
 // Arriba ‹ mes › y 🕒 (Mi horario); el resumen del mes en una línea; cada día pintado según los pilares
 // (verde todos, ámbar algunos, rojo ninguno) con sus íconos (hoy, marcado, fecha clave, lápida de caída, feriado) y el río de la forja;
 // «Qué significa cada cosa» pegado al mes. Hoy abierto de entrada. El día corto: 印, pilares en cuadritos, meta y 3 botones (Horario, Fecha clave, Más).
@@ -71,6 +72,54 @@
 
   const LAPIDA = '<span class="cal-lapida"></span>'
 
+  // ---------- Metas (0.43, pedido de Navil): salen de Hoy y se ven acá con una diana ----------
+  // Roja = pendiente, verde con flecha clavada = cumplida, gris = no cumplida o vencida.
+  const COLOR_DIANA = { pendiente: '#C8102E', cumplida: '#4caf7a', no_cumplida: '#7a736a', vencida: '#7a736a' }
+  function diana(est, tam = 14) {
+    const c = COLOR_DIANA[est] || COLOR_DIANA.pendiente
+    return `<svg class="diana" width="${tam}" height="${tam}" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="rgba(18,17,16,.55)" stroke="${c}" stroke-width="1.6"/><circle cx="8" cy="8" r="3.6" fill="none" stroke="${c}" stroke-width="1.6"/><circle cx="8" cy="8" r="1.3" fill="${c}"/>${est === 'cumplida' ? `<path d="M15.2 .8 8.6 7.4M15.2 .8l-3.6.5M15.2 .8l-.5 3.6" stroke="${c}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` : ''}</svg>`
+  }
+  /** La diana de un día: si hay alguna pendiente manda la roja; si no, la cumplida; si no, gris. */
+  function dianaDelDia(ms) {
+    if (!ms.length) return ''
+    const est = ms.some((m) => m.est === 'pendiente') ? 'pendiente' : ms.some((m) => m.est === 'cumplida') ? 'cumplida' : 'no_cumplida'
+    return `<span class="cal-diana">${diana(est)}</span>`
+  }
+  const diasEntre = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000)
+  /** Arriba del mes, siempre: la meta más cercana que falta y cuántos días faltan. */
+  function metaCercana() {
+    const prox = d.metas.filter((m) => m.est === 'pendiente' && m.fecha >= d.hoy).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0))[0]
+    const el = $('#meta-cerca')
+    const muestra = $('#muestra-diana')
+    if (muestra && !muestra.innerHTML) muestra.innerHTML = diana('pendiente', 13)
+    if (!prox) {
+      el.innerHTML = `<div class="meta-cerca vacia">${diana('no_cumplida', 30)}<span class="mc-texto"><span class="mc-et">Metas</span><b>Sin metas por delante</b></span><button type="button" class="boton chico" data-nueva>+ meta</button></div>`
+    } else {
+      const n = diasEntre(d.hoy, prox.fecha)
+      const cuando = n === 0 ? '<b>hoy</b>' : `<b>${n}</b><small>${n === 1 ? 'día' : 'días'}</small>`
+      el.innerHTML = `<div class="meta-cerca"><button type="button" class="mc-ir" data-ir="${esc(prox.fecha)}" aria-label="Meta más cercana: ${esc(prox.titulo)}, ${n === 0 ? 'hoy' : `faltan ${n} días`}">${diana('pendiente', 30)}<span class="mc-texto"><span class="mc-et">Meta más cercana</span><b>${esc(prox.titulo)}</b><small>${esc(fechaLarga(prox.fecha))}</small></span><span class="mc-dias">${cuando}</span></button><button type="button" class="boton chico mc-mas" data-nueva aria-label="Sumar meta">+</button></div>`
+      el.querySelector('[data-ir]').onclick = seguro(async () => { sel = prox.fecha; enfocar = true; if (prox.fecha.slice(0, 7) !== mes) await cargar(prox.fecha.slice(0, 7)); else pintar() })
+    }
+    el.querySelector('[data-nueva]').onclick = nuevaMeta
+  }
+  function nuevaMeta() {
+    const h = hoja('🎯 Nueva meta', `<div class="campo"><label>Meta</label><input name="titulo" maxlength="200" placeholder="Ej.: capítulo 3 listo"></div>
+      <div class="campo"><label>Para el día</label><input type="date" name="fecha" value="${esc(sel && sel >= d.hoy ? sel : d.hoy)}" min="${esc(d.hoy)}"></div>
+      <button type="button" class="boton primario ancho" data-guardar disabled>Guardar</button>`)
+    const titulo = h.el.querySelector('[name=titulo]')
+    const fecha = h.el.querySelector('[name=fecha]')
+    const boton = h.el.querySelector('[data-guardar]')
+    titulo.oninput = () => { boton.disabled = !titulo.value.trim() }
+    setTimeout(() => titulo.focus(), 50)
+    boton.onclick = seguro(async () => {
+      await api('/api/ciclo/metas', { titulo: titulo.value.trim(), fecha: fecha.value })
+      avisar('Meta guardada 🎯', { tipo: 'ok' })
+      h.cerrar()
+      sel = fecha.value
+      await cargar(fecha.value.slice(0, 7))
+    })
+  }
+
   function pintar() {
     const [a, m] = mes.split('-').map(Number)
     $('#titulo-mes').textContent = `${MESES[m - 1]} ${a}`
@@ -100,9 +149,9 @@
       if (x.fechasClave.length) iconos.push('<span class="cal-icono clave">印</span>')
       if (cuantasCaidas(f) > 0) iconos.push(LAPIDA)
       if (x.feriado) iconos.push('<span class="cal-icono feriado">祝</span>')
-      const etiqueta = `${fechaLarga(f)}${cero ? ', Día 0: calentamiento' : dentro ? `, día ${dia}` : ''}${fue === 'completo' ? ', todos los pilares' : fue === 'algunos' ? ', algunos pilares' : fue === 'ninguno' ? ', ningún pilar' : ''}${cuantasCaidas(f) ? ', caída superada' : ''}${x.fechasClave.length ? `, fecha clave: ${x.fechasClave.map((c) => c.titulo).join(', ')}` : ''}`
+      const etiqueta = `${fechaLarga(f)}${cero ? ', Día 0: calentamiento' : dentro ? `, día ${dia}` : ''}${fue === 'completo' ? ', todos los pilares' : fue === 'algunos' ? ', algunos pilares' : fue === 'ninguno' ? ', ningún pilar' : ''}${cuantasCaidas(f) ? ', caída superada' : ''}${x.fechasClave.length ? `, fecha clave: ${x.fechasClave.map((c) => c.titulo).join(', ')}` : ''}${d.metas.some((m) => m.fecha === f) ? `, meta: ${d.metas.filter((m) => m.fecha === f).map((m) => m.titulo).join(', ')}` : ''}`
       celdas.push(`<div class="${clases.join(' ')}" data-f="${f}" role="button" aria-label="${esc(etiqueta)}">
-        <span class="num">${Number(f.slice(8))}</span>${cero ? '<span class="cal-cero" aria-hidden="true">Día 0</span>' : ''}
+        <span class="num">${Number(f.slice(8))}</span>${cero ? '<span class="cal-cero" aria-hidden="true">Día 0</span>' : ''}${dianaDelDia(d.metas.filter((m) => m.fecha === f))}
         ${iconos.length ? `<span class="cal-iconos" aria-hidden="true">${iconos.slice(0, 2).join('')}${iconos.length > 2 ? '<span class="cal-mas">·</span>' : ''}</span>` : ''}
         ${puntos.length && f <= d.hoy ? `<span class="cal-barra" aria-hidden="true">${puntos.map((p) => `<i class="${p.estado}"></i>`).join('')}</span>` : ''}
         ${d.forja.has(f) ? `<span class="cal-rio ${d.forja.has(sumarDias(f, -1)) ? 'une-izq' : ''} ${d.forja.has(sumarDias(f, 1)) ? 'une-der' : ''}" aria-hidden="true"></span>` : ''}
@@ -113,6 +162,7 @@
     const plural = (n, uno, varios) => `<b>${n}</b> ${n === 1 ? uno : varios}`
     $('#resumen').innerHTML = d.ciclo ? [plural(completos, 'día completo', 'días completos'), mes === d.hoy.slice(0, 7) && d.racha != null ? `racha <b>${d.racha}</b>` : '',
       plural(caidas, 'caída', 'caídas'), plural(claves, 'fecha clave', 'fechas clave')].filter(Boolean).map((t) => `<span>${t}</span>`).join('') : ''
+    metaCercana()
     seguro(detalle)()
   }
 

@@ -1,19 +1,17 @@
 // Pantalla Hoy, igual que la v0.88.27 (Hoy.tsx de la app vieja) pero en HTML+JS.
-// Pide todo a las rutas de los módulos: /api/dia/hoy (el tablero), /api/series, /api/ciclo/metas.
+// Pide todo a las rutas de los módulos: /api/dia/hoy (el tablero) y /api/series. Las metas se ven en Calendario (0.43).
 // El marco (cabecera de papel, barra del horario, barra de abajo, avisos) lo arma SEK.v88 (comun/pantalla/v88.js).
 (function () {
   'use strict'
   const { api, $, seguro } = SEK
-  const { esc, brillo, fechaLegible, litros, avisar, hoja, diaSemana, iconoPilar, cantimplora, manzana } = SEK.v88
-  const marco = SEK.v88.montar({ activo: 'hoy', horario: true, companero: 'pasea' })
+  const { esc, brillo, fechaLegible, litros, avisar, hoja, cantimplora, manzana } = SEK.v88
+  const marco = SEK.v88.montar({ activo: 'hoy', companero: 'pasea' })
   const idUrl = (id) => encodeURIComponent(id)
-  const sumarDias = (f, n) => { const x = new Date(`${f}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) }
   const duracion = (min) => { const m = Math.max(0, Math.round(min)); const h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min` }
   const error = (e) => avisar(e.message || String(e), { tipo: 'bajo' })
 
   let d = null // /api/dia/hoy
   let series = null // /api/series
-  let metas = null // /api/ciclo/metas
 
   const ICONO_321 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 1.5M9 2h6"></path></svg>'
   const ICONO_REV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"></path></svg>'
@@ -36,31 +34,6 @@
     marco.huecoExtra.innerHTML = b.length ? `<span class="hoy-arriba">${b.join('')}</span>` : ''
   }
 
-  // ---------- La barra del horario (LineaDelDia) ----------
-  const H0 = 6
-  const H1 = 24
-  async function lineaDelDia() {
-    const h = await api('/api/dia/horario/dia').catch(() => null)
-    const bloques = ((h && h.bloques) || []).filter((b) => b.tipo !== 'dormir' && !b.apagado)
-    const ahora = new Date()
-    const minAhora = ahora.getHours() * 60 + ahora.getMinutes()
-    const pct = (m) => `${Math.max(0, Math.min(100, ((m - H0 * 60) / ((H1 - H0) * 60)) * 100))}%`
-    const entreno = bloques.find((b) => b.tipo === 'entreno' || b.origen === 'entreno')
-    const texto = d.horario && d.horario.texto ? d.horario.texto : 'Mi horario: cargá tus bloques fijos y la app se adapta ›'
-    marco.huecoHorario.innerHTML = `<section class="hor-linea" aria-label="Mi horario de hoy">
-      <a class="hor-linea-link" href="/horario"><div class="hor-barra" aria-hidden="true">${bloques.map((b) => `<span class="hor-tramo ${esc(b.tipo)}" title="${esc(b.nombre)} ${esc(b.desde)}–${esc(b.hasta)}" style="left: ${pct(b.min)}; width: calc(${pct(b.max)} - ${pct(b.min)});"></span>`).join('')}<span class="hor-ahora" style="left: ${pct(minAhora)};"></span></div><span class="chico texto-2 hor-texto">${esc(texto)}</span></a>
-      ${entreno && entreno.min > minAhora - 30 ? '<button class="boton chico suave hor-correr">Hoy a las…</button>' : ''}</section>`
-    const correr = marco.huecoHorario.querySelector('.hor-correr')
-    if (correr) correr.onclick = () => {
-      const h2 = hoja('Entreno de hoy', `<p class="ayuda">Solo hoy. La semana sigue igual.</p><div class="campo"><label>Hoy a las</label><input type="time" value="${esc(entreno.desde)}"></div><button class="boton primario ancho">Guardar</button>`)
-      h2.el.querySelector('.primario').onclick = async () => {
-        const hora = h2.el.querySelector('input').value
-        try { await api('/api/dia/horario/correr-entreno', { fecha: d.hoy, hora }); avisar(`Entreno hoy a las ${hora}`, { tipo: 'ok' }); h2.cerrar(); await recargar() } catch (e) { error(e) }
-      }
-    }
-    marco.mover()
-  }
-
   // ---------- Avisos de una línea ----------
   function avisos() {
     const l = []
@@ -75,69 +48,103 @@
     el.innerHTML = l.map((a) => `<div class="aviso-linea ${a.tono || ''}"><span class="crece">${a.texto}</span>${a.accion || ''}</div>`).join('')
   }
 
-  // ---------- Pilares ----------
-  function filaPilar(p, i) {
-    const c = p.compromiso
+  // ---------- Pilares (0.43, pedido de Navil): el que toca arriba, los otros abajo, Dormir fijo al final ----------
+  // Sin orden fijo: en un rato libre elegís qué pilar hacer. Arriba, a lo ancho, el que toca (今, borde que late);
+  // tocar otro pendiente lo sube. Lo hecho queda en verde con ✓ y la hora. «Dormir a horario» es una franja fija abajo.
+  const CLAVE_AHORA = () => `sek-ahora:${d.hoy}`
+  const leerAhora = () => { try { return localStorage.getItem(CLAVE_AHORA()) } catch (e) { return null } }
+  const guardarAhora = (id) => { try { localStorage.setItem(CLAVE_AHORA(), id) } catch (e) { /* sin almacenamiento */ } }
+  const horaDe = (ms) => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const hecho = (p) => p.estado === 'cumplido' || p.estado === 'tarde'
+
+  /** «hasta 20:50», «sin hora», «en curso», «venció 19:35»… (lo que se elige al configurar el pilar). */
+  function hastaPilar(p) {
     const a = p.accion
-    const esCelu = a.tipo === 'acostarse'
     const esEntreno = a.tipo === 'entrenamiento'
     const enCurso = esEntreno && d.tarjetas.entreno && !!d.tarjetas.entreno.enCurso
-    const iniciado = p.estado === 'pendiente' && ((c && c.estado === 'iniciado') || enCurso)
-    const conExtra = tieneExtra(a) && (p.estado === 'cumplido' || p.estado === 'tarde')
-    let detalle
-    switch (p.estado) {
-      case 'cumplido': {
-        const s = d.tarjetas.sueno
-        if (esCelu && s && s.estaNoche) detalle = `${esc(s.estaNoche.hora)} · +${p.xpPrevisto} XP`
-        else if (c && c.extra) detalle = `✓ ${c.minutos || a.minutosExtra} min · extra ✓`
-        else if (conExtra) detalle = `✓ ${(c && c.minutos) || a.minutosMinimos} min · <span class="extra-pendiente">¿${a.minutosExtra} min?</span>`
-        else { const min = (c && c.minutos) || a.minutosMinimos; detalle = min ? `✓ ${min} min · +${p.xpPrevisto} XP` : `✓ +${p.xpPrevisto} XP` }
-        break
-      }
-      case 'tarde': detalle = `Tarde · ${(c && c.retrasoMinutos) || 0} min`; break
-      case 'omitido': detalle = 'No cumplido'; break
-      case 'descanso': detalle = 'Descanso'; break
-      default:
-        detalle = p.ventanaCerrada ? 'Ya no se registra'
-          : p.vencido ? (esCelu ? `Tarde · hasta las ${esc(d.horas.limiteCelu)}` : `Venció ${esc(p.horaLimite)}`)
-          : esCelu ? `Dejo celu hasta ${esc(p.horaLimite)}`
-          : esEntreno ? (enCurso ? 'En curso' : `Hasta ${esc(a.horaLimiteInicio || p.horaLimite || '—')}`)
-          : a.tipo === 'comida_plan' ? 'Se mide al cerrar el día'
-          : `Hasta ${esc(p.horaLimite || '—')}${a.minutosMinimos ? ` · ${a.minutosMinimos} min` : ''}`
+    if (p.ventanaCerrada) return 'ya no se registra'
+    if (enCurso || (p.compromiso && p.compromiso.estado === 'iniciado')) return 'en curso'
+    if (a.tipo === 'comida_plan') return 'se mide al cerrar el día'
+    const limite = esEntreno ? a.horaLimiteInicio || p.horaLimite : p.horaLimite
+    const min = a.minutosMinimos ? ` · ${a.minutosMinimos} min` : ''
+    if (p.vencido) return `venció ${esc(limite || '')}${min}`
+    return `${limite ? `hasta ${esc(limite)}` : 'sin hora'}${min}`
+  }
+
+  /** El que toca: el elegido si sigue pendiente; si no, el primero pendiente. */
+  function elAhora(lista) {
+    const pend = lista.filter((p) => p.estado === 'pendiente' && p.compromiso && !p.ventanaCerrada)
+    return pend.find((p) => p.accion.id === leerAhora()) || pend[0] || null
+  }
+
+  function tarjetaAhora(p) {
+    const iniciado = hastaPilar(p) === 'en curso'
+    return `<div class="ahora-toca" role="group" aria-label="Ahora toca: ${esc(p.accion.nombre)}">
+      <span class="at-kanji" aria-hidden="true">今</span>
+      <button type="button" class="at-texto" data-detalle aria-label="${esc(p.accion.nombre)}: más opciones"><span class="at-et">Ahora toca</span><b>${esc(p.accion.nombre)}</b><small>${hastaPilar(p)}</small></button>
+      <button type="button" class="at-boton ok" data-hecho aria-label="Hecho">✓</button>
+      ${iniciado ? '' : '<button type="button" class="at-boton" data-empezar aria-label="Empezar">▶</button>'}</div>`
+  }
+
+  function tarjetaChica(p, i) {
+    const c = p.compromiso
+    if (hecho(p)) {
+      const extra = tieneExtra(p.accion) && c && !c.extra ? '<small class="pc-extra">¿+extra?</small>' : c && c.extra ? '<small class="pc-extra">extra ✓</small>' : ''
+      return `<button type="button" class="pilar-chico ok ${p.estado === 'tarde' ? 'tarde' : ''}" data-i="${i}" ${brillo(estadoBrilloPilar(p), i)} aria-label="${esc(p.accion.nombre)} hecho"><span class="pc-nombre">✓ ${esc(p.accion.nombre)}${extra}</span><span class="pc-hora mono">${c && c.finReal ? horaDe(c.finReal) : '✓'}</span></button>`
     }
-    let barrita = ''
-    if (tieneExtra(a) && p.estado !== 'descanso') {
-      const meta = a.minutosMinimos || 0
-      const extra = a.minutosExtra
-      const hechos = c && c.extra ? Math.max(extra, c.minutos || 0) : p.estado === 'cumplido' || p.estado === 'tarde' ? Math.max(meta, Math.min((c && c.minutos) || meta, extra)) : 0
-      const marca = (100 * meta) / extra
-      barrita = `<span class="barrita dos-topes pilar-barrita" aria-hidden="true"><i style="width: ${(100 * Math.min(hechos, meta)) / extra}%;"></i><i class="capa-extra" style="left: ${marca}%; width: ${(100 * Math.max(0, Math.min(hechos, extra) - meta)) / extra}%;"></i><b class="marca-cuota" style="left: ${marca}%;"></b></span>`
-    }
-    const ic = p.estado === 'cumplido' ? '✓' : p.estado === 'tarde' ? '!' : p.estado === 'omitido' ? '✕' : p.estado === 'descanso' ? '–' : iniciado ? '<i class="punto-ambar"></i>' : ''
-    const clases = ['pilar-bloque', p.estado, p.vencido ? 'vencido' : '', c && c.extra ? 'extra' : '', iniciado ? 'iniciado' : ''].filter(Boolean).join(' ')
-    return `<button type="button" class="${clases}" data-i="${i}" ${brillo(estadoBrilloPilar(p), i)} ${p.estado === 'descanso' ? (esEntreno ? 'aria-disabled="true"' : 'disabled') : ''} aria-label="${esc(a.nombre)}">
-      <span class="pilar-cab"><span class="icono">${iconoPilar(a.id, a.tipo)}</span><span class="nombre">${esc(a.nombre)}</span></span><span class="detalle">${detalle}</span>${barrita}
-      <span class="estado-ic" aria-hidden="true">${ic}</span>${c && p.estado !== 'descanso' && !esCelu ? '<span class="mas" role="button" aria-label="Más opciones">…</span>' : ''}</button>`
+    if (p.estado === 'pendiente') return `<button type="button" class="pilar-chico" data-i="${i}" aria-label="Hacer ahora ${esc(p.accion.nombre)}"><span class="pc-nombre">${esc(p.accion.nombre)}</span><small>${hastaPilar(p)}</small></button>`
+    const txt = p.estado === 'omitido' ? 'no cumplido' : 'descanso'
+    return `<button type="button" class="pilar-chico apagado" data-i="${i}" ${p.estado === 'descanso' ? 'disabled' : ''} aria-label="${esc(p.accion.nombre)}: ${txt}"><span class="pc-nombre">${esc(p.accion.nombre)}</span><small>${txt}</small></button>`
+  }
+
+  function franjaNoche(p) {
+    const s = d.tarjetas.sueno
+    const c = p.compromiso
+    const lado = hecho(p) ? `<span class="fn-hora ok mono">✓ ${esc((s && s.estaNoche && s.estaNoche.hora) || (c && c.finReal ? horaDe(c.finReal) : ''))}</span>`
+      : `<span class="fn-hora mono">${esc(p.horaLimite || d.horas.dejarCelu || '')}</span>`
+    const sub = hecho(p) ? (p.estado === 'tarde' ? 'celu dejado tarde' : 'celu dejado a tiempo') : p.estado === 'omitido' ? 'no cumplido' : p.vencido ? `tarde · hasta las ${esc(d.horas.limiteCelu)}` : 'dejo el celu'
+    return `<button type="button" class="franja-noche ${esc(p.estado)}" data-noche aria-label="Dormir a horario"><span class="fn-luna" aria-hidden="true"></span><span class="fn-texto"><b>${esc(p.accion.nombre)}</b><small>${sub}</small></span>${lado}</button>`
   }
 
   function pilares() {
     const todos = d.cumplidos === d.aplican && d.aplican > 0
     $('#cuenta-pilares').innerHTML = `<span class="${todos ? 'ok' : ''}">${d.cumplidos}</span><span class="texto-3">/${d.aplican}</span>`
-    $('#pilares').innerHTML = d.pilares.map(filaPilar).join('')
-    for (const b of $('#pilares').querySelectorAll('.pilar-bloque')) {
-      const p = d.pilares[Number(b.dataset.i)]
-      b.onclick = (e) => { if (b.dataset.largo) { delete b.dataset.largo; return } if (e.target.closest('.mas')) return detallePilar(p); tocarPilar(p, b) }
-      if (p.accion.tipo === 'entrenamiento') alMantener(b, '/entreno')
-      if (p.accion.tipo === 'acostarse') alMantener(b, '/sueno?ajustes=1')
+    const noche = d.pilares.find((p) => p.accion.tipo === 'acostarse')
+    const resto = d.pilares.filter((p) => p !== noche)
+    const ahora = elAhora(resto)
+    const chicos = resto.filter((p) => p !== ahora)
+    $('#pilares').innerHTML = `${ahora ? tarjetaAhora(ahora) : ''}
+      ${chicos.length ? `<div class="pilares-chicos">${chicos.map((p) => tarjetaChica(p, d.pilares.indexOf(p))).join('')}</div>` : ''}
+      ${noche ? franjaNoche(noche) : ''}`
+    const caja = $('#pilares')
+    if (ahora) {
+      const at = caja.querySelector('.ahora-toca')
+      at.querySelector('[data-hecho]').onclick = () => (ahora.accion.tipo === 'entrenamiento' ? marcarPilar(ahora, at) : tocarPilar(ahora, at))
+      const emp = at.querySelector('[data-empezar]')
+      if (emp) emp.onclick = () => empezarPilar(ahora)
+      const txt = at.querySelector('[data-detalle]')
+      txt.onclick = () => { if (txt.dataset.largo) { delete txt.dataset.largo; return } detallePilar(ahora) }
+      if (ahora.accion.tipo === 'entrenamiento') alMantener(txt, '/entreno')
     }
+    for (const b of caja.querySelectorAll('.pilar-chico')) {
+      const p = d.pilares[Number(b.dataset.i)]
+      b.onclick = () => {
+        if (b.dataset.largo) { delete b.dataset.largo; return }
+        if (p.estado === 'pendiente') { guardarAhora(p.accion.id); return pilares() }
+        tocarPilar(p, b)
+      }
+      if (p.accion.tipo === 'entrenamiento') alMantener(b, '/entreno')
+    }
+    const fn = caja.querySelector('[data-noche]')
+    if (fn) { fn.onclick = () => { if (fn.dataset.largo) { delete fn.dataset.largo; return } tocarPilar(noche, fn) }; alMantener(fn, '/sueno?ajustes=1') }
     const s = d.tarjetas.sueno
     const yaDejo = s && s.estaNoche
     const boton = $('#dejo-celu')
     boton.hidden = !(d.deAlistarse && !yaDejo)
     if (!boton.hidden) {
       const [hh, mm] = d.horas.dejarCelu.split(':').map(Number)
-      const ahora = new Date()
-      const falta = hh * 60 + mm - (ahora.getHours() * 60 + ahora.getMinutes())
+      const ahoraD = new Date()
+      const falta = hh * 60 + mm - (ahoraD.getHours() * 60 + ahoraD.getMinutes())
       boton.textContent = `Dejo celu${falta > 0 ? ` · faltan ${duracion(falta)}` : falta < 0 ? ` · ${duracion(-falta)} tarde` : ''}`
     }
     const dej = $('#celu-dejado')
@@ -146,6 +153,13 @@
       dej.innerHTML = `Celu dejado a las ${esc(s.estaNoche.hora)}${s.estaNoche.cumplido ? ' · a tiempo' : ` · ${s.estaNoche.retrasoMinutos} min tarde`}. <button class="enlace">Deshacer</button>`
       dej.querySelector('button').onclick = seguro(async () => { await api('/api/sueno/deshacer', { noche: s.noche }); avisar('«Dejo celu» deshecho'); await recargar() })
     }
+  }
+
+  /** ▶ Empezar: Entrenamiento abre la sesión; lo demás queda «en curso». */
+  async function empezarPilar(p) {
+    if (p.accion.tipo === 'entrenamiento') { location.href = '/entreno/sesion'; return }
+    if (p.accion.tipo === 'comida_plan') { location.href = '/comida'; return }
+    try { await api(`/api/dia/compromisos/${idUrl(p.compromiso.id)}/iniciar`, {}); avisar(`${p.accion.nombre}: en curso`, { tipo: 'ok' }); await recargar() } catch (e) { error(e) }
   }
 
   /** Mantener apretado un pilar: Entrenamiento abre Mis rutinas (Más ya no la tiene); Dormir a horario abre los ajustes de Sueño. Tocar sigue igual. */
@@ -348,24 +362,6 @@
     }
   }
 
-  // ---------- Metas de la semana: hoy y los 6 días siguientes ----------
-  const LETRAS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
-  function semanaMetas() {
-    const todas = metas ? [...(metas.pendientes || []), ...(metas.vencidas || []), ...(metas.cumplidas || []), ...(metas.noCumplidas || [])] : []
-    const dias = Array.from({ length: 7 }, (_, i) => sumarDias(d.hoy, i))
-    const porDia = new Map(dias.map((f) => [f, todas.filter((m) => m.fecha === f)]))
-    const deHoy = porDia.get(d.hoy)
-    const proxima = dias.slice(1).flatMap((f) => porDia.get(f)).find((m) => m.estado === 'pendiente')
-    $('#metas').innerHTML = `<div class="fila entre"><span class="seccion-titulo semana-titulo-simple"><span class="semana-kanji" aria-hidden="true">的</span>Metas${!deHoy.length && !proxima ? '<span class="semana-sin">sin metas esta semana</span>' : ''}</span><a class="enlace semana-mas" href="/ciclo/metas" aria-label="Sumar meta">+ meta</a></div>
-      <div class="semana-fila">${dias.map((f, i) => {
-        const ms = porDia.get(f)
-        const cumplidas = ms.filter((m) => m.estado === 'cumplida').length
-        return `<a class="semana-dia ${i === 0 ? 'hoy' : ''}" href="/calendario?dia=${f}" aria-label="${fechaLegible(f)}: ${ms.length ? `${ms.length} meta${ms.length > 1 ? 's' : ''}` : 'sin metas'}"><span class="semana-letra">${i === 0 ? 'hoy' : LETRAS[diaSemana(f)]}</span><span class="semana-num">${Number(f.slice(8))}</span><span class="semana-puntos">${ms.slice(0, 4).map((m, j) => `<span class="semana-punto ${j < cumplidas ? 'cumplida' : 'con-meta'}" style="--cerca: ${1 - i / 7};"></span>`).join('') || '<span class="semana-punto"></span>'}</span></a>`
-      }).join('')}</div>
-      ${deHoy.length ? `<div class="semana-hoy">${deHoy.map((m) => `<div class="fila chico" style="gap: 8px;"><span>${m.estado === 'cumplida' ? '✓' : '○'}</span><span class="crece">${esc(m.titulo)}</span></div>`).join('')}</div>` : ''}
-      ${proxima ? `<div class="muy-chico texto-3 semana-proxima">próxima: <b class="texto-2">${esc(proxima.titulo)}</b> · ${fechaLegible(proxima.fecha)}</div>` : ''}`
-  }
-
   // ---------- Revisión diaria (barra fina con los pilares) y 3·2·1 ----------
   const revision = () => d.compromisos.find((c) => c.accion && c.accion.tipo === 'revision_diaria')
   const revisionHecha = () => { const r = revision(); return !!(r && (r.estado === 'completado' || r.estado === 'cumplido')) }
@@ -522,7 +518,6 @@
     pilares()
     revisionFina()
     seriesRapidas()
-    semanaMetas()
     comida()
     if (SEK.forjaHoy) SEK.forjaHoy($('#forja-hoy')).catch(() => {})
     accesos()
@@ -531,13 +526,11 @@
   }
 
   async function recargar() {
-    const [hoy, s, m] = await Promise.all([api('/api/dia/hoy'), api('/api/series').catch(() => null), api('/api/ciclo/metas').catch(() => null)])
+    const [hoy, s] = await Promise.all([api('/api/dia/hoy'), api('/api/series').catch(() => null)])
     d = hoy
     series = s
-    metas = m
     if (d.modoSueno) { location.href = '/sueno/modo'; return }
     pintar()
-    lineaDelDia().catch(() => {})
   }
 
   $('#form-empezar').onsubmit = seguro(async (e) => {

@@ -20,10 +20,10 @@
   }
   /** Cómo llueve en cada pantalla (por la dirección). Lo que no está, como en Más. */
   const PERFIL = {
-    hoy: { vel: [150, 85], largo: [30, 16], alfa: [0.55, 0.28], area: 6500, diagonal: 0.22, nubes: true },
+    hoy: { vel: [165, 95], largo: [34, 18], alfa: [0.78, 0.42], area: 4200, diagonal: 0.22, nubes: true }, // 0.43: más potente (Navil)
     juego: { vel: [80, 48], largo: [18, 11], alfa: [0.46, 0.24], area: 12000, diagonal: 0.04 },
     entreno: { vel: [270, 175], largo: [40, 22], alfa: [0.55, 0.3], area: 5200, diagonal: 0.36 },
-    calendario: { vel: [95, 58], largo: [24, 14], alfa: [0.5, 0.26], area: 7000, diagonal: 0.04 },
+    calendario: { vel: [110, 66], largo: [26, 15], alfa: [0.7, 0.38], area: 4800, diagonal: 0.04 }, // 0.43: más potente
     mas: { vel: [125, 78], largo: [22, 13], alfa: [0.5, 0.27], area: 8000, diagonal: 0.5 },
     organizacion: { vel: [125, 78], largo: [22, 13], alfa: [0.5, 0.27], area: 8000, diagonal: 0.5, nubes: true },
   }
