@@ -136,10 +136,15 @@ a.semana-dia { color: inherit; }
 .ahora-toca .at-kanji { animation: at-rojo-k 4s ease-in-out infinite; font-size: 30px; }
 @media (prefers-reduced-motion: reduce) { .ahora-toca, .ahora-toca .at-kanji { animation: none; } }
 
-/* 0.48 · Tipo papel (pedido de Navil: «todo muy brilloso»): las tarjetas de Hoy sin brillo ni latido, con un borde
-   mate de papel fijo. «Ahora toca» con un rojo suave y constante (no late); la lluvia y las salpicaduras siguen. */
-.pilar-chico:not(.ok):not(.apagado), .revision-fina:not(.hecha), #tablero [data-brillo='pendiente'], #organizacion .fr-resumen-hoy { border-color: rgba(var(--papel-rgb), 0.3) !important; }
+/* 0.49 · Papel con luz mínima + vidrio (opción C de Navil, «un poco más vidrio»): las tarjetas de Hoy no laten; borde
+   quieto con un resplandor apenas, fondo de vidrio (translúcido, desenfoca la lluvia de atrás, reflejo fino arriba).
+   «Ahora toca» con rojo fijo, también un poco por dentro. La lluvia que choca sigue (ahora-lluvia.js). */
+.pilar-chico:not(.ok):not(.apagado), .revision-fina:not(.hecha), #tablero [data-brillo='pendiente'], #organizacion .fr-resumen-hoy {
+  border-color: rgba(var(--papel-rgb), 0.38) !important; box-shadow: 0 0 5px 0 rgba(var(--papel-rgb), 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015) 45%, rgba(18, 17, 16, 0.4)) !important;
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 .pilar-chico:not(.ok):not(.apagado)::after, .revision-fina:not(.hecha)::after, #forja-hoy .forja-chica:not(.hecho)::after, #organizacion .fr-resumen-hoy::after,
-#tablero [data-brillo='pendiente']::after { border-color: rgba(var(--papel-rgb), 0.08); box-shadow: none; opacity: 1; animation: none; }
-.ahora-toca { animation: none; border-color: rgba(200, 16, 46, 0.55); box-shadow: 0 0 10px 0 rgba(200, 16, 46, 0.14); }
+#tablero [data-brillo='pendiente']::after { border-color: transparent; box-shadow: none; animation: none; }
+.ahora-toca { animation: none; border-color: rgba(200, 16, 46, 0.6); box-shadow: 0 0 12px 1px rgba(200, 16, 46, 0.18), inset 0 0 18px rgba(200, 16, 46, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(24, 22, 21, 0.55)); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 .ahora-toca .at-kanji { animation: none; text-shadow: 0 0 6px rgba(200, 16, 46, 0.3); }
