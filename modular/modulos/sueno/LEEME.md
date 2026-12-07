@@ -19,7 +19,7 @@
 | `resumenNoches(usuarioId, dias?)` | Promedios, regularidad, diferencia con el objetivo, mejora semana contra semana y racha. Para **progreso**. |
 | `estadoAdaptacion` / `guardarAdaptacion(usuarioId, cambios \| null)` | Etapa actual, tramos, discurso del shinobi. `null` vuelve a lo sugerido. |
 | `fraseDormir(u, noche)` | La frase para dormir de esa noche (rota por día). La usa **avisos** en «Alistarse para dormir». |
-| `ajustesSueno` / `guardarAjustesSueno` | Hora de «Dejo celu», minutos hasta dormirse (10 a 30), ventana de levantarse y objetivo (4 a 12 h). |
+| `ajustesSueno` / `guardarAjustesSueno` | Hora de «Dejo celu» (0.52: al moverla se corren alistarse, dormido y la hora límite con la misma distancia; antes solo aceptaba entre alistarse y dormido y no guardaba), minutos hasta dormirse (10 a 30), ventana de levantarse y objetivo (4 a 12 h). |
 | `avisoDormir(usuarioId)` | `{ noche, mostrar, frase }`: el aviso tenue para alistarse (desde `minutosAvisoDormir` antes de «Dejo celu»). «Cerrar por esta noche» vive en el teléfono. |
 | `resumen(usuarioId, { rango })` | Todo lo de la pantalla (`rango`: `semana`, `mes`, `todo`). |
 | `resumenHoy(usuarioId)` | La tarjeta chica para **Hoy**. |

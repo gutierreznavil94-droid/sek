@@ -178,9 +178,13 @@ test('veredicto: acostarse a horario primero, después depende de la etapa', () 
   assert.equal(calculo.ultimaSemanaConInfo(calculo.ETAPAS_SUGERIDAS), 5)
 })
 
-test('ajustes del sueño: valida «Dejo celu» entre alistarse y dormido', async () => {
+test('ajustes del sueño: mover «Dejo celu» corre alistarse, dormido y la hora límite', async () => {
   const id = await personaDePrueba()
-  await assert.rejects(sueno.guardarAjustesSueno(id, { horaDejarCelu: '23:00', latenciaDormirseMinutos: 15, horaFinSuenio: '05:00', objetivoSuenioHoras: 7.5 }), /entre 20:50/)
+  const c = await sueno.guardarAjustesSueno(id, { horaDejarCelu: '21:45', latenciaDormirseMinutos: 15, horaFinSuenio: '05:00', objetivoSuenioHoras: 7.5 })
+  assert.deepEqual([c.horaAlistarse, c.horaDejarCelu, c.horaDormido, c.horaLimiteCelu], ['21:20', '21:45', '21:50', '22:45'])
+  const t = await sueno.guardarAjustesSueno(id, { horaDejarCelu: '23:30', latenciaDormirseMinutos: 15, horaFinSuenio: '05:00', objetivoSuenioHoras: 7.5 })
+  assert.deepEqual([t.horaAlistarse, t.horaDormido, t.horaLimiteCelu], ['23:05', '23:35', '00:30'])
+  await sueno.guardarAjustesSueno(id, { horaDejarCelu: '21:15', latenciaDormirseMinutos: 15, horaFinSuenio: '05:00', objetivoSuenioHoras: 7.5 })
   await assert.rejects(sueno.guardarAjustesSueno(id, { horaDejarCelu: '21:00', latenciaDormirseMinutos: 15, horaFinSuenio: '05:00', objetivoSuenioHoras: 20 }), /4 a 12/)
   const a = await sueno.guardarAjustesSueno(id, { horaDejarCelu: '21:00', latenciaDormirseMinutos: 99, horaFinSuenio: '06:00', objetivoSuenioHoras: 8 })
   assert.equal(a.latenciaDormirseMinutos, 30)

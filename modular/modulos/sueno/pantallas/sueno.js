@@ -261,7 +261,7 @@
     const a = r.ajustes
     const h = hoja('Ajustes del sueño', `
       <div class="rejilla-2">
-        <div class="campo"><label for="aj-celu">Hora de «Dejo celu»</label><input id="aj-celu" type="time" value="${esc(a.horaDejarCelu)}"></div>
+        <div class="campo"><label for="aj-celu">Hora de «Dejo celu»</label><input id="aj-celu" type="time" value="${esc(a.horaDejarCelu)}"><span class="ayuda" id="aj-noche"></span></div>
         <div class="campo"><label for="aj-lat">Minutos hasta dormirte</label><input id="aj-lat" type="number" inputmode="numeric" min="${a.latenciaMin}" max="${a.latenciaMax}" value="${a.latenciaDormirseMinutos}"><span class="ayuda">De ${a.latenciaMin} a ${a.latenciaMax}. Se muestra como rango de ±5.</span></div>
         <div class="campo"><label for="aj-vent">Me levanto entre</label><input id="aj-vent" type="time" value="${esc(a.horaFinSuenio)}"><span class="ayuda">y las ${esc(a.finVentana)}. Se usa el centro.</span></div>
         <div class="campo"><label for="aj-obj">Objetivo (horas)</label><input id="aj-obj" type="number" inputmode="decimal" step="0.5" min="4" max="12" value="${a.objetivoSuenioHoras}"></div>
@@ -269,6 +269,16 @@
       <label class="fila chico texto-3" style="gap: 8px; margin-top: 4px;"><input type="checkbox" disabled> Reloj inteligente: no conectado (próximamente)</label>
       <button class="boton primario ancho" data-guardar>Guardar</button>`)
     const v = (id) => h.el.querySelector(id).value
+    // 0.52: al mover «Dejo celu» se corre toda la noche (alistarse, dormido, hora límite) con la misma distancia.
+    const mm = (hm) => { const [x, y] = String(hm).split(':').map(Number); return x * 60 + y }
+    const correr = (hm, d) => { const t = (((mm(hm) + d) % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
+    const noche = () => {
+      const nv = v('#aj-celu'); if (!/^\d\d:\d\d$/.test(nv)) return
+      const d = mm(nv) - mm(a.horaDejarCelu)
+      h.el.querySelector('#aj-noche').textContent = `Alistarse ${correr(a.horaAlistarse, d)} · dormido ${correr(a.horaDormido, d)} · límite ${correr(a.horaLimiteCelu, d)}`
+    }
+    h.el.querySelector('#aj-celu').oninput = noche
+    noche()
     h.el.querySelector('[data-guardar]').onclick = async () => {
       try {
         if (!/^\d\d:\d\d$/.test(v('#aj-celu')) || !/^\d\d:\d\d$/.test(v('#aj-vent'))) throw new Error('Revisá las horas (HH:MM)')

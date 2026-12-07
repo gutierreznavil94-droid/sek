@@ -287,15 +287,18 @@ async function guardarAdaptacion(usuarioId, cambios, tx = null) {
   return estadoAdaptacion(usuarioId, tx)
 }
 
-/** Ajustes del sueño: hora de «Dejo celu», minutos hasta dormirse, inicio de la ventana de levantarse y objetivo en horas. */
+/** Ajustes del sueño: hora de «Dejo celu» (corre alistarse, dormido y la hora límite con ella), minutos hasta dormirse, inicio de la ventana de levantarse y objetivo en horas. */
 async function guardarAjustesSueno(usuarioId, { horaDejarCelu, latenciaDormirseMinutos, horaFinSuenio, objetivoSuenioHoras }, tx = null) {
   const a = await obtenerAjustes(usuarioId, tx)
   if (!esHoraValida(horaDejarCelu) || !esHoraValida(horaFinSuenio)) throw datoInvalido('Revisá las horas (HH:MM).')
   const m = (hm) => { const [h, mi] = hm.split(':').map(Number); return h * 60 + mi }
-  if (!(m(a.horaAlistarse) < m(horaDejarCelu) && m(horaDejarCelu) < m(a.horaDormido))) throw datoInvalido(`«Dejo celu» tiene que quedar entre ${a.horaAlistarse} (alistarse) y ${a.horaDormido} (dormido).`)
   const objetivo = Number(objetivoSuenioHoras)
   if (!(objetivo >= 4 && objetivo <= 12)) throw datoInvalido('El objetivo va de 4 a 12 horas.')
-  const cambios = { horaDejarCelu, latenciaDormirseMinutos: calculo.latenciaValida(latenciaDormirseMinutos), horaFinSuenio, objetivoSuenioHoras: objetivo }
+  // 0.52 (opción de Navil «Correr todo junto»): al mover «Dejo celu», alistarse, dormido y la hora límite se corren con la misma distancia.
+  const corre = m(horaDejarCelu) - m(a.horaDejarCelu)
+  const mover = (hm) => { const t = (((m(hm) + corre) % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
+  const noche = corre ? { horaAlistarse: mover(a.horaAlistarse), horaDormido: mover(a.horaDormido), horaLimiteCelu: mover(a.horaLimiteCelu) } : {}
+  const cambios = { horaDejarCelu, ...noche, latenciaDormirseMinutos: calculo.latenciaValida(latenciaDormirseMinutos), horaFinSuenio, objetivoSuenioHoras: objetivo }
   await guardarAjustes(usuarioId, cambios, tx)
   await anotar(usuarioId, 'sueno', 'ajustes', cambios, tx)
   return ajustesSueno(usuarioId, tx)
