@@ -45,6 +45,86 @@ public class VigiaServicio extends Service {
         }
     };
 
+    // ---------- «Apps bloqueadas»: mira cada ~0,7 s qué app pasó adelante ----------
+    static final long BLOQUEO_MS = 700L;
+    private String adelanteRapido = null;
+    private long desdeRapido = 0;
+    private long ultimaTapa = 0;
+    private final Runnable bloquear = new Runnable() {
+        @Override
+        public void run() {
+            long espera = BLOQUEO_MS;
+            try {
+                if (!Bloqueo.hayApps(VigiaServicio.this)) espera = 5_000L;
+                else revisarBloqueo();
+            } catch (Exception ignorado) { /* sigue la próxima vuelta */ }
+            manejador.postDelayed(this, espera);
+        }
+    };
+
+    /** Lee solo los eventos nuevos de Android desde la última vuelta y, si pasó adelante una app bloqueada, la tapa. */
+    private void revisarBloqueo() {
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) { adelanteRapido = null; return; }
+        android.app.usage.UsageStatsManager u = (android.app.usage.UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+        if (u == null) return;
+        long ahora = System.currentTimeMillis();
+        if (desdeRapido == 0) {
+            // Primera vuelta: lo que está adelante ahora (mirando el día entero una sola vez).
+            adelanteRapido = Vigia.usoDeHoy(this).adelante;
+            desdeRapido = ahora;
+            if (adelanteRapido != null && Bloqueo.paquetes(this).contains(adelanteRapido)) tapar(adelanteRapido, true);
+            return;
+        }
+        android.app.usage.UsageEvents ev = u.queryEvents(desdeRapido - 1_500L, ahora);
+        android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event();
+        String nuevo = null;
+        long cuando = 0;
+        while (ev.hasNextEvent()) {
+            ev.getNextEvent(e);
+            if (e.getEventType() == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND && e.getTimeStamp() >= cuando) {
+                nuevo = e.getPackageName();
+                cuando = e.getTimeStamp();
+            }
+        }
+        desdeRapido = ahora;
+        java.util.Set<String> bloqueadas = Bloqueo.paquetes(this);
+        if (nuevo != null && cuando > ultimaTapa) {
+            adelanteRapido = nuevo;
+            if (bloqueadas.contains(nuevo)) tapar(nuevo, true);
+        } else if (adelanteRapido != null && bloqueadas.contains(adelanteRapido) && ahora - ultimaTapa > 4_000L) {
+            // Sigue adelante (la tapa no llegó a abrirse): se intenta otra vez, sin contar otro intento.
+            tapar(adelanteRapido, false);
+        }
+    }
+
+    private void tapar(String paquete, boolean contar) {
+        ultimaTapa = System.currentTimeMillis();
+        if (contar) Bloqueo.registrarIntento(this, paquete);
+        JSONObject a = Bloqueo.app(this, paquete);
+        String nombre = a == null ? Vigia.nombreDe(this, paquete) : a.optString("nombre", paquete);
+        Intent i = new Intent(this, BloqueoActivity.class)
+                .putExtra(BloqueoActivity.EXTRA_PAQUETE, paquete)
+                .putExtra(BloqueoActivity.EXTRA_NOMBRE, nombre)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        if (Vigia.puedeEncima(this)) {
+            try { startActivity(i); return; } catch (Exception ignorado) { /* aviso */ }
+        }
+        PendingIntent pi = PendingIntent.getActivity(this, 11, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new NotificationCompat.Builder(this, CANAL_LLAMADO)
+                .setSmallIcon(R.drawable.ic_stat_alarma)
+                .setContentTitle(nombre + " está bloqueada")
+                .setContentText("Dudar es fracasar. Volvé a lo tuyo.")
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .setFullScreenIntent(pi, true)
+                .build();
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(NOTI_LLAMADO + 2, n);
+    }
+
     @Override
     public IBinder onBind(Intent intent) {
         return null;
@@ -75,23 +155,29 @@ public class VigiaServicio extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!Vigia.activo(this)) {
+        if (!Vigia.servicioNecesario(this)) {
             stopSelf();
             return START_NOT_STICKY;
         }
         manejador.removeCallbacks(mirar);
         manejador.post(mirar);
+        manejador.removeCallbacks(bloquear);
+        adelanteRapido = null;
+        desdeRapido = 0;
+        manejador.post(bloquear);
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         manejador.removeCallbacks(mirar);
+        manejador.removeCallbacks(bloquear);
         super.onDestroy();
     }
 
     private void revisar() {
-        if (!Vigia.activo(this)) { stopSelf(); return; }
+        if (!Vigia.servicioNecesario(this)) { stopSelf(); return; }
+        if (!Vigia.activo(this)) return;
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (pm != null && !pm.isInteractive()) return;
         JSONObject k = Vigia.config(this);

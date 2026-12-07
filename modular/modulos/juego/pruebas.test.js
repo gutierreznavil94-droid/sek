@@ -174,3 +174,40 @@ test('web: PUT /api/juego/limites devuelve el resumen con los límites nuevos', 
   assert.equal(mal.statusCode, 400)
   await app.close()
 })
+
+// ---------- Apps bloqueadas (0.42): la regla la hace Android; acá, las cuentas que muestra la pantalla ----------
+const B = require('./pantallas/bloqueo-cuentas')
+const HORA = 60 * MIN
+
+test('apps bloqueadas: faltan 2 h desde el último intento; sin intentos se puede ya', () => {
+  const ahora = new Date(2026, 11, 6, 22, 32).getTime()
+  assert.equal(B.falta(0, ahora), 0)
+  assert.equal(B.falta(ahora - 12 * MIN, ahora), 108 * MIN)
+  assert.equal(B.falta(ahora - 2 * HORA, ahora), 0)
+  assert.equal(B.falta(ahora - 5 * HORA, ahora), 0)
+  assert.equal(B.duracion(108 * MIN), '1 h 48 min')
+  assert.equal(B.duracion(2 * HORA), '2 h')
+  assert.equal(B.duracion(30 * 1000), '1 min') // nunca «0 min» si falta algo
+  assert.equal(B.corto(108 * MIN), '1 h 48')
+  assert.equal(B.corto(5 * MIN), '5 min')
+})
+
+test('apps bloqueadas: la línea de cada app', () => {
+  const ahora = new Date(2026, 11, 6, 22, 32).getTime()
+  assert.equal(B.linea({ ultimo: new Date(2026, 11, 6, 22, 20).getTime() }, ahora), 'Último intento: hoy 22:20 · faltan 1 h 48 min')
+  assert.equal(B.linea({ ultimo: ahora - 5 * HORA }, ahora), 'Sin intentos hace 5 h')
+  assert.equal(B.linea({ ultimo: 0 }, ahora), 'Sin intentos desde que la bloqueaste')
+  assert.equal(B.cuando(new Date(2026, 11, 5, 23, 50).getTime(), ahora), 'ayer 23:50')
+  assert.equal(B.cuando(new Date(2026, 11, 3, 9, 5).getTime(), ahora), '3 dic 09:05')
+})
+
+test('apps bloqueadas: la página y sus archivos se sirven', async () => {
+  const app = crearApp({ logger: false })
+  const r = await app.inject({ method: 'POST', url: '/api/sesion/crear-cuenta', payload: { nombre: 'Bloq', email: 'bloq@prueba.com', clave: 'clave-segura' } })
+  const cookie = r.headers['set-cookie'].split(';')[0]
+  assert.notEqual((await app.inject({ url: '/juego/bloqueadas' })).statusCode, 200) // sin sesión, no
+  assert.equal((await app.inject({ url: '/juego/bloqueadas', headers: { cookie } })).statusCode, 200)
+  assert.equal((await app.inject({ url: '/m/juego/bloqueadas.js', headers: { cookie } })).statusCode, 200)
+  assert.equal((await app.inject({ url: '/m/juego/bloqueo-cuentas.js', headers: { cookie } })).statusCode, 200)
+  await app.close()
+})

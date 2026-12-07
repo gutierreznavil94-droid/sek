@@ -62,6 +62,11 @@ final class Vigia {
         return (atrapan || conJuegos) && tienePermisoUso(c);
     }
 
+    /** El servicio hace falta si mira apps/juegos o si hay «Apps bloqueadas». */
+    static boolean servicioNecesario(Context c) {
+        return activo(c) || (Bloqueo.hayApps(c) && tienePermisoUso(c));
+    }
+
     /** Paquetes marcados como juego (Juego → «Mis juegos del celu»). */
     static java.util.Set<String> paquetesDeJuego(JSONObject k) {
         java.util.HashSet<String> r = new java.util.HashSet<>();
@@ -118,7 +123,7 @@ final class Vigia {
 
     static void arrancarOParar(Context c) {
         Intent s = new Intent(c, VigiaServicio.class);
-        if (activo(c)) {
+        if (servicioNecesario(c)) {
             try {
                 if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
                 else c.startService(s);

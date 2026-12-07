@@ -59,6 +59,15 @@
             android:taskAffinity="ar.sek.app.tajo"
             android:launchMode="singleInstance"
             android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+        <!-- «Apps bloqueadas» (Juego → ⚙): pantalla de bloqueo encima de la app bloqueada. -->
+        <activity
+            android:name=".BloqueoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="ar.sek.app.bloqueo"
+            android:launchMode="singleInstance"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <!-- «Apps que te atrapan»: mira el tiempo en las apps elegidas y abre SEK encima al pasarse. -->
         <service
             android:name=".VigiaServicio"
@@ -110,6 +119,8 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" xmlns:tools="http://schemas.android.com/tools" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- «Apps bloqueadas»: pedir que Android no apague el vigilante por ahorro de batería. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Para listar las apps del cajón y elegir cuáles mirar. -->
     <queries>
         <intent>

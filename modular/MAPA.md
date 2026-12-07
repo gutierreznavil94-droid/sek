@@ -150,7 +150,7 @@ Los módulos 1, 2 y 3 se pueden hacer a la vez. Después 4 y 5 en orden. Del 6 a
 **Hecho (migración 016):** ver `modulos/copia/LEEME.md`. Pantalla en Más → Copia de seguridad. Cada módulo sumó `exportar` (misma forma que su `importar`). Ya trae también desafios y dia parte 2 (`feriados`, `fechasClave`, `horario`).
 
 ## 14. celular (APK)
-**Qué hace:** el APK con Capacitor abre el servidor en vez de llevar la app adentro. Lo nativo sigue en Java: alarmas, widgets, notificaciones, Tajo encima, «Apps que te atrapan» y «Mis juegos del celu», buscar actualización.
+**Qué hace:** el APK con Capacitor abre el servidor en vez de llevar la app adentro. Lo nativo sigue en Java: alarmas, widgets, notificaciones, Tajo encima, «Apps que te atrapan», «Apps bloqueadas» (pantalla de bloqueo) y «Mis juegos del celu», buscar actualización.
 **Del código viejo:** `android/`, `src/nativo/sek.ts`, `src/ui/PuenteAndroid.tsx`, `src/reminders/`, `src/services/alarmas.ts`, `widgets.ts`, `juegoCelu.ts`, `actualizacion.ts`; páginas `AlarmasTelefono`, `AppsQueAtrapan`, `JuegosCelu`, `Actualizar`.
 **Necesita antes:** el servidor de prueba (REGLAS §7) para que el APK tenga a dónde conectarse.
 

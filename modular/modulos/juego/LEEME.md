@@ -43,9 +43,21 @@ Ajustes que usa (de `comun/ajustes.js`): `limiteJuegoSemana`, `limiteJuegoFinde`
   3. «＋ Me olvidé de marcar» (desde, hasta y motivo → `POST /api/juego/manual`);
   4. una sola tarjeta «Esta semana»: línea de resumen (semana contra el límite, días en el límite de los últimos 7) y barras con sus minutos y una rayita en el límite de cada día (verde respetaste, rojo te pasaste, hoy rayado);
   5. el historial cerrado en una línea; tocándolo se abre (buscar día, corregir, borrar);
-  6. el ⚙ arriba abre los límites → `PUT /api/juego/limites` y la fila «Apps que te atrapan» (`/juego/apps`, que desde la 0.33 se entra solo desde acá, ya no desde Más).
+  6. el ⚙ arriba abre los límites → `PUT /api/juego/limites`, la fila «Apps que te atrapan» (`/juego/apps`, que desde la 0.33 se entra solo desde acá, ya no desde Más) y, desde la 0.42, la fila roja «🔒 Apps bloqueadas» (`/juego/bloqueadas`).
 
   Los avisos al % y al 100 % los programa el módulo **avisos** (`/m/avisos/programar.js`, cargado en `juego.html`) al iniciar, pausar, seguir o terminar.
+
+## Apps bloqueadas (0.42)
+
+Apps que **no se abren nunca**. Al abrirlas, Android pone encima la pantalla de bloqueo (video del guerrero bajo la lluvia, sello 封, intentos de hoy, desde cuándo, «Volver al inicio»).
+
+- **Bloquear** no pide nada, pero antes hay que poner una contraseña (una sola, la elige el usuario, sin mínimo de letras).
+- **Desbloquear** pide la contraseña **y** que esa app no se haya intentado abrir en 2 h. Cada app muestra su cuenta regresiva ⏳; a las 2 h aparece «Desbloquear». Cambiar la contraseña pide la actual.
+- **Todo vive en Android, no en la base:** así «Empezar de cero» o pasar los datos no lo borran. La regla la decide Android (`Bloqueo.java`); la pantalla solo la muestra.
+- Archivos: `pantallas/bloqueadas.html` + `bloqueadas.js` (pantalla), `pantallas/bloqueo-cuentas.js` (cuentas puras de la cuenta regresiva y los textos, con pruebas).
+- Android (`android/app/src/main/java/ar/sek/app/`): `Bloqueo.java` (lista, intentos, contraseña con PBKDF2), `BloqueoActivity.java` (la pantalla de bloqueo), `VigiaServicio.java` (mira cada 0,7 s qué app pasó adelante), plugin `Sek`: `bloqueoEstado`, `bloqueoAgregar`, `bloqueoQuitar`, `bloqueoClave`, `vigiaPermiso({ cual: 'bateria' })`.
+- Permisos: uso de apps y mostrar encima (los mismos de «Apps que te atrapan») y, recomendado, sin ahorro de batería. Si se quitan en Ajustes de Android o se desinstala SEK, el bloqueo se cae.
+- En el navegador se puede simular Android con `window.SEK_BLOQUEO_PRUEBA(metodo, opciones)`.
 
 ## Qué módulos usa
 

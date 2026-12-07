@@ -101,11 +101,74 @@ public class SekPlugin extends Plugin {
         }).start();
     }
 
+    // ---------- Apps bloqueadas (Juego → ⚙) ----------
+
+    /** { apps: "[...]", tieneClave, uso, encima, bateria, ahora } */
+    @PluginMethod
+    public void bloqueoEstado(PluginCall call) {
+        Context c = getContext();
+        JSONObject e = Bloqueo.estado(c);
+        JSObject r = new JSObject();
+        r.put("apps", e.optJSONArray("apps") == null ? "[]" : e.optJSONArray("apps").toString());
+        r.put("tieneClave", e.optBoolean("tieneClave", false));
+        r.put("ahora", e.optLong("ahora", System.currentTimeMillis()));
+        r.put("uso", Vigia.tienePermisoUso(c));
+        r.put("encima", Vigia.puedeEncima(c));
+        r.put("bateria", sinAhorro(c));
+        if (Bloqueo.hayApps(c)) Vigia.arrancarOParar(c);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void bloqueoAgregar(PluginCall call) {
+        String error = Bloqueo.agregar(getContext(), call.getString("paquete", ""), call.getString("nombre", ""));
+        JSObject r = new JSObject();
+        r.put("ok", error == null);
+        if (error != null) r.put("error", error);
+        call.resolve(r);
+    }
+
+    /** Lento a propósito (PBKDF2): en otro hilo. */
+    @PluginMethod
+    public void bloqueoQuitar(PluginCall call) {
+        String paquete = call.getString("paquete", "");
+        String clave = call.getString("clave", "");
+        new Thread(() -> {
+            String error = Bloqueo.quitar(getContext(), paquete, clave);
+            JSObject r = new JSObject();
+            r.put("ok", error == null);
+            if (error != null) r.put("error", error);
+            r.put("falta", Bloqueo.falta(getContext(), paquete));
+            call.resolve(r);
+        }).start();
+    }
+
+    @PluginMethod
+    public void bloqueoClave(PluginCall call) {
+        String actual = call.getString("actual", "");
+        String nueva = call.getString("nueva", "");
+        new Thread(() -> {
+            String error = Bloqueo.ponerClave(getContext(), actual, nueva);
+            JSObject r = new JSObject();
+            r.put("ok", error == null);
+            if (error != null) r.put("error", error);
+            call.resolve(r);
+        }).start();
+    }
+
+    private static boolean sinAhorro(Context c) {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+    }
+
     @PluginMethod
     public void vigiaPermiso(PluginCall call) {
         String cual = call.getString("cual", "uso");
         Intent i;
-        if ("encima".equals(cual) && Build.VERSION.SDK_INT >= 23) {
+        if ("bateria".equals(cual) && Build.VERSION.SDK_INT >= 23) {
+            i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+        } else if ("encima".equals(cual) && Build.VERSION.SDK_INT >= 23) {
             i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
         } else {
             i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);

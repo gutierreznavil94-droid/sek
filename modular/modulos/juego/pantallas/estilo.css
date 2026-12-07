@@ -60,3 +60,4 @@
 
 /* ⚙ Ajustes del juego: la fila que lleva a «Apps que te atrapan». */
 .jg-apps { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; color: var(--texto); text-decoration: none; background: var(--fondo-2); }
+.jg-bloqueadas { border-color: color-mix(in srgb, var(--acento, #C8102E) 70%, transparent); margin-top: 8px; }

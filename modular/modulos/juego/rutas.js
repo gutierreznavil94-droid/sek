@@ -10,6 +10,8 @@ module.exports = async function rutasJuego(app) {
   app.get('/juego', conUsuario, async (pedido, respuesta) => pagina(respuesta, 'juego', 'juego.html'))
 
   app.get('/juego/apps', conUsuario, async (pedido, respuesta) => pagina(respuesta, 'juego', 'apps.html'))
+  // «Apps bloqueadas»: todo vive en Android (plugin Sek: bloqueo*), así «Empezar de cero» no lo borra. Solo la página.
+  app.get('/juego/bloqueadas', conUsuario, async (pedido, respuesta) => pagina(respuesta, 'juego', 'bloqueadas.html'))
   app.get('/api/juego/vigia', conUsuario, async (pedido) => ({ vigia: await v.vigia(pedido.usuario.id) }))
   app.put('/api/juego/vigia', {
     ...conUsuario,

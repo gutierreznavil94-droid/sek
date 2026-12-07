@@ -265,7 +265,7 @@
     if (!r) return
     hoja('Cómo funciona', `
       <p>Iniciás, pausás y finalizás. La sesión activa queda guardada en el teléfono, así que cerrar la app no la pierde.</p>
-      <p class="texto-2 chico">Registrar el juego no da XP. Respetar el límite del día (${r.limiteHoy} min hoy: ${r.limiteSemanaDia} de lunes a viernes, ${r.limiteFinde} sábados, domingos y feriados) sí, y se resuelve al cerrar el día. Los límites y «Apps que te atrapan» están en el ⚙ de arriba; a qué % te avisa, en Más → Alarmas. Si jugaste sin marcar, sumalo con «Me olvidé de marcar».</p>`)
+      <p class="texto-2 chico">Registrar el juego no da XP. Respetar el límite del día (${r.limiteHoy} min hoy: ${r.limiteSemanaDia} de lunes a viernes, ${r.limiteFinde} sábados, domingos y feriados) sí, y se resuelve al cerrar el día. Los límites, «Apps que te atrapan» y «Apps bloqueadas» están en el ⚙ de arriba; a qué % te avisa, en Más → Alarmas. Si jugaste sin marcar, sumalo con «Me olvidé de marcar».</p>`)
   }
 
   // ---------- ⚙ Ajustes del juego: los límites (los mismos de Más → Ajustes) y la entrada a «Apps que te atrapan» ----------
@@ -275,6 +275,7 @@
       <div class="campo"><label for="aj-finde">Sábado, domingo y feriados (min)</label><input id="aj-finde" type="number" inputmode="numeric" min="0" max="1440" value="${r.limiteFinde}"></div>
       <p class="texto-3 chico" id="aj-ayuda"></p>
       <a class="fila entre jg-apps" href="/juego/apps"><span><b>Apps que te atrapan</b><br><span class="chico texto-3">Las apps del celu y los minutos de cada una</span></span><span aria-hidden="true">›</span></a>
+      <a class="fila entre jg-apps jg-bloqueadas" href="/juego/bloqueadas"><span><b>🔒 Apps bloqueadas</b><br><span class="chico texto-3">No se abren. Se quitan solo con tu contraseña y 2 h sin intentos</span></span><span aria-hidden="true">›</span></a>
       <p class="error" hidden></p>
       <button class="boton primario ancho" data-guardar>Guardar</button>`)
     const n = (id) => Number(h.el.querySelector(id).value)
