@@ -77,13 +77,12 @@
     return pend.find((p) => p.accion.id === leerAhora()) || pend[0] || null
   }
 
+  /** «Ahora toca» sin botones (0.45, opción A de Navil): tocar = hecho (Entrenamiento abre la sesión); mantener = opciones. */
   function tarjetaAhora(p) {
-    const iniciado = hastaPilar(p) === 'en curso'
-    return `<div class="ahora-toca" role="group" aria-label="Ahora toca: ${esc(p.accion.nombre)}">
+    const pista = p.accion.tipo === 'entrenamiento' ? 'tocá para empezar' : p.accion.tipo === 'comida_plan' ? 'tocá para ver' : 'tocá cuando lo hiciste'
+    return `<button type="button" class="ahora-toca" data-ahora aria-label="Ahora toca: ${esc(p.accion.nombre)}. ${pista}. Mantené apretado para más opciones">
       <span class="at-kanji" aria-hidden="true">今</span>
-      <button type="button" class="at-texto" data-detalle aria-label="${esc(p.accion.nombre)}: más opciones"><span class="at-et">Ahora toca</span><b>${esc(p.accion.nombre)}</b><small>${hastaPilar(p)}</small></button>
-      <button type="button" class="at-boton ok" data-hecho aria-label="Hecho">✓</button>
-      ${iniciado ? '' : '<button type="button" class="at-boton" data-empezar aria-label="Empezar">▶</button>'}</div>`
+      <span class="at-texto"><span class="at-et">Ahora toca</span><b>${esc(p.accion.nombre)}</b><small>${hastaPilar(p)} · <span class="at-pista">${pista}</span></small></span></button>`
   }
 
   function tarjetaChica(p, i) {
@@ -118,13 +117,9 @@
       ${noche ? franjaNoche(noche) : ''}`
     const caja = $('#pilares')
     if (ahora) {
-      const at = caja.querySelector('.ahora-toca')
-      at.querySelector('[data-hecho]').onclick = () => (ahora.accion.tipo === 'entrenamiento' ? marcarPilar(ahora, at) : tocarPilar(ahora, at))
-      const emp = at.querySelector('[data-empezar]')
-      if (emp) emp.onclick = () => empezarPilar(ahora)
-      const txt = at.querySelector('[data-detalle]')
-      txt.onclick = () => { if (txt.dataset.largo) { delete txt.dataset.largo; return } detallePilar(ahora) }
-      if (ahora.accion.tipo === 'entrenamiento') alMantener(txt, '/entreno')
+      const at = caja.querySelector('[data-ahora]')
+      at.onclick = () => { if (at.dataset.largo) { delete at.dataset.largo; return } tocarPilar(ahora, at) }
+      alMantenerFn(at, () => detallePilar(ahora))
     }
     for (const b of caja.querySelectorAll('.pilar-chico')) {
       const p = d.pilares[Number(b.dataset.i)]
@@ -155,11 +150,15 @@
     }
   }
 
-  /** ▶ Empezar: Entrenamiento abre la sesión; lo demás queda «en curso». */
-  async function empezarPilar(p) {
-    if (p.accion.tipo === 'entrenamiento') { location.href = '/entreno/sesion'; return }
-    if (p.accion.tipo === 'comida_plan') { location.href = '/comida'; return }
-    try { await api(`/api/dia/compromisos/${idUrl(p.compromiso.id)}/iniciar`, {}); avisar(`${p.accion.nombre}: en curso`, { tipo: 'ok' }); await recargar() } catch (e) { error(e) }
+  /** Mantener apretado (480 ms) hace `fn`; el toque que sigue se ignora. */
+  function alMantenerFn(b, fn) {
+    let largo = null
+    const soltar = () => { if (largo) { clearTimeout(largo); largo = null } }
+    b.onpointerdown = () => { delete b.dataset.largo; largo = setTimeout(() => { largo = null; b.dataset.largo = '1'; fn() }, 480) }
+    b.onpointerup = soltar
+    b.onpointerleave = soltar
+    b.onpointercancel = soltar
+    b.oncontextmenu = (e) => e.preventDefault()
   }
 
   /** Mantener apretado un pilar: Entrenamiento abre Mis rutinas (Más ya no la tiene); Dormir a horario abre los ajustes de Sueño. Tocar sigue igual. */

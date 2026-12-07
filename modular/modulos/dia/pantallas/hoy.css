@@ -71,19 +71,19 @@ a.semana-dia { color: inherit; }
    Arriba, a lo ancho, el que toca: 今, borde rojo que late, ✓ Hecho y ▶ Empezar. Abajo los otros: pendientes lisos,
    hechos en verde con ✓ y la hora. Al final, «Dormir a horario» como franja de noche fija. Todo chico. */
 .pilares-col { display: flex; flex-direction: column; gap: 6px; }
-.ahora-toca { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1.5px solid rgba(var(--papel-rgb), 0.75); border-radius: 11px;
-  background: rgba(24, 22, 21, 0.92); animation: at-late 1.6s ease-in-out infinite; }
+.ahora-toca { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 1.5px solid rgba(var(--papel-rgb), 0.95); border-radius: 11px;
+  background: rgba(24, 22, 21, 0.92); color: var(--texto); text-align: left; font: inherit; animation: at-late 1.6s ease-in-out infinite; }
+.ahora-toca:active { transform: scale(0.985); }
+.ahora-toca .at-pista { color: rgba(var(--papel-rgb), 0.55); }
 /* 0.44 (opción C): late en blanco; el rojo queda solo en 今 y el ✓. */
-@keyframes at-late { 0%, 100% { box-shadow: 0 0 2px 0 rgba(var(--papel-rgb), 0.08); } 50% { box-shadow: 0 0 14px 2px rgba(var(--papel-rgb), 0.3); } }
+@keyframes at-late { 0%, 100% { box-shadow: 0 0 4px 0 rgba(var(--papel-rgb), 0.15); } 50% { box-shadow: 0 0 22px 5px rgba(var(--papel-rgb), 0.5); } }
 @media (prefers-reduced-motion: reduce) { .ahora-toca { animation: none; } }
 .at-kanji { font-family: 'Pincel', 'Yuji Syuku', 'Noto Serif JP', serif; color: var(--acento); font-size: 26px; line-height: 1; flex: none; }
-.at-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: 0; padding: 0; color: var(--texto); text-align: left; }
+.at-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .at-texto .at-et { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--texto-2); }
 .at-texto b { font-size: 0.92rem; line-height: 1.15; overflow-wrap: anywhere; }
 .at-texto small { font-size: 0.7rem; color: var(--texto-2); }
-.at-boton { flex: none; width: 36px; height: 32px; border-radius: 8px; border: 1px solid var(--borde); background: rgba(18, 17, 16, 0.8); color: var(--texto); font-size: 0.9rem; font-weight: 700; }
-.at-boton.ok { background: var(--acento); border-color: var(--acento); color: #fff; }
-.at-boton:active, .pilar-chico:active, .franja-noche:active { transform: scale(0.97); }
+.pilar-chico:active, .franja-noche:active { transform: scale(0.97); }
 .pilares-chicos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .pilar-chico { min-width: 0; min-height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; padding: 5px 8px;
   border-radius: 9px; border: 1px solid var(--borde); background: rgba(27, 25, 24, 0.85); color: var(--texto); text-align: left; position: relative; }
@@ -118,3 +118,10 @@ a.semana-dia { color: inherit; }
 #forja-hoy .forja-fila::before, #forja-hoy .forja-fila::after { filter: grayscale(1) brightness(1.6); opacity: 0.45; }
 #organizacion .fr-cajita-mini.fr-roja { border-color: rgba(var(--papel-rgb), 0.45); }
 @media (prefers-reduced-motion: reduce) { .pilar-chico::after, .revision-fina::after, #forja-hoy .forja-chica::after, #organizacion .fr-resumen-hoy::after { animation: none; } }
+
+/* 0.45 · Brillo más intenso (pedido de Navil): el halo de papel late más fuerte en todas las tarjetas de Hoy (no en Dormir). */
+@keyframes halo-fuerte { 0%, 100% { box-shadow: 0 0 6px 0 rgba(var(--papel-rgb), 0.18); opacity: 0.7; } 50% { box-shadow: 0 0 16px 3px rgba(var(--papel-rgb), 0.42); opacity: 1; } }
+.pilar-chico:not(.ok):not(.apagado), .revision-fina:not(.hecha), #tablero [data-brillo='pendiente'] { border-color: rgba(var(--papel-rgb), 0.7) !important; }
+.pilar-chico:not(.ok):not(.apagado)::after, .revision-fina:not(.hecha)::after, #forja-hoy .forja-chica:not(.hecho)::after, #organizacion .fr-resumen-hoy::after,
+#tablero [data-brillo='pendiente']::after { border-color: rgba(var(--papel-rgb), 0.6); animation: halo-fuerte 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { #tablero [data-brillo='pendiente']::after { animation: none; } }
