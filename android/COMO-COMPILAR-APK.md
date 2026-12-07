@@ -31,7 +31,7 @@ Actions → New repository secret: `SEK_KEYSTORE_BASE64`, `SEK_KEYSTORE_PASSWORD
 
 ## Qué tiene la parte Android (`app/src/main/java/ar/sek/app/`)
 
-- `MainActivity`: registra el plugin y recibe los accesos directos (extra `ruta`).
+- `MainActivity`: registra el plugin y recibe los accesos directos (extra `ruta`). Desde la 0.53 esconde los botones de abajo de Android (atrás, inicio, apps); deslizando desde abajo aparecen un rato. La barra de arriba queda.
 - `SekPlugin`: puente con la web (datos de los widgets, cola de lo marcado en el widget, ruta del acceso
   directo, bajar e instalar el APK nuevo).
 - `WidgetChico` (2×1) y `WidgetMediano` (4×2), con `WidgetBase` y `Datos`. Se actualizan cuando la app guarda

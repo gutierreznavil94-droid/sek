@@ -3,6 +3,10 @@ package ar.sek.app;
 import android.content.Intent;
 import android.os.Bundle;
 
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
 import com.getcapacitor.BridgeActivity;
 
 /**
@@ -17,6 +21,21 @@ public class MainActivity extends BridgeActivity {
         guardarRuta(getIntent());
         // Por las dudas (reinicio sin aviso, actualización): vuelve a programar las alarmas reales que faltan.
         Alarmas.reprogramarTodas(this);
+        esconderBotones();
+    }
+
+    /** 0.53 (pedido de Navil): esconde los botones de abajo (atrás, inicio, apps); la barra de arriba queda.
+     *  Deslizando desde el borde de abajo aparecen un rato y se vuelven a esconder solos. */
+    private void esconderBotones() {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.navigationBars());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) esconderBotones();
     }
 
     @Override
