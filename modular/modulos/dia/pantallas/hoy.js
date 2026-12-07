@@ -271,7 +271,8 @@
     const h = hoja(a.nombre, html)
     const cerrarBtn = h.el.querySelector('.hoja-titulo .cerrar')
     cerrarBtn.insertAdjacentHTML('beforebegin', '<button type="button" class="boton-mini editar-pilar" data-editar>✎ Editar</button>')
-    h.el.querySelector('[data-editar]').onclick = () => editarPilar(p, h)
+    // «Dormir a horario» se edita en Ajustes del sueño (ahí está la hora de «Dejo celu» que manda).
+    h.el.querySelector('[data-editar]').onclick = () => { if (a.tipo === 'acostarse') { location.href = '/sueno?ajustes=1'; return } editarPilar(p, h) }
     for (const b of h.el.querySelectorAll('[data-a]')) {
       b.onclick = async () => {
         try {
@@ -281,6 +282,11 @@
             const r = h.el.querySelector('[name=respuesta]')
             if (m && m.value) cuerpo.minutos = Number(m.value)
             if (r && r.value) cuerpo.respuesta = r.value
+          }
+          // «Dormir a horario» hecho: se deshace en Sueño (borra la noche, la XP y la racha), no solo el pilar.
+          if (a.tipo === 'acostarse' && b.dataset.a === 'deshacer') {
+            await api('/api/sueno/deshacer', { noche: c.fecha })
+            h.cerrar(); avisar('«Dejo celu» deshecho'); return recargar()
           }
           const res = await api(`/api/dia/compromisos/${idUrl(c.id)}/${b.dataset.a}`, cuerpo)
           h.cerrar()

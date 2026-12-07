@@ -259,10 +259,11 @@ async function reprogramar(usuarioId, id, nuevaFecha, tx = null) {
 async function deshacer(usuarioId, id, motivo = 'Deshacer', tx = null) {
   return transaccion(async (t) => {
     const { c, accion } = await compromisoYAccion(usuarioId, id, t)
-    if (accion.tipo !== 'acostarse') {
-      await xp.anular(usuarioId, claveDeCompromiso(accion, c.fecha), motivo, t)
-      await xp.anular(usuarioId, claveDeExtra(accion, c.fecha), motivo, t)
-    }
+    // 0.52: «Dormir a horario» se deshace en sueno (borra la noche, la XP y la racha; avisa y el pilar vuelve solo).
+    // Antes quedaba el pilar pendiente pero la noche seguía contando en Sueño.
+    if (accion.tipo === 'acostarse') throw datoInvalido('«Dormir a horario» se deshace con «Deshacer» de «Dejo celu» (Sueño).')
+    await xp.anular(usuarioId, claveDeCompromiso(accion, c.fecha), motivo, t)
+    await xp.anular(usuarioId, claveDeExtra(accion, c.fecha), motivo, t)
     return cambiarEstado(usuarioId, id, { estado: 'pendiente', finReal: undefined, minutos: undefined, retrasoMinutos: undefined, respuesta: undefined, extra: false }, 'corregir', motivo, t)
   }, tx)
 }
