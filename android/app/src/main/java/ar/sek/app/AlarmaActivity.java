@@ -68,14 +68,26 @@ public class AlarmaActivity extends Activity {
         ((TextView) findViewById(R.id.alarma_cuerpo)).setText(a.optString("cuerpo"));
     }
 
+    private boolean elegido = false;
+
     private void enviar(String accion) {
+        if (elegido) return;
+        elegido = true;
         startService(new Intent(this, AlarmaServicio.class).setAction(accion));
         finish();
     }
 
+    /** Salir de la pantalla sin elegir (Inicio, Recientes, otra app) = Posponer 5 min: así no queda sonando de fondo. */
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        enviar(AlarmaServicio.POSPONER);
+    }
+
     @Override
     public void onBackPressed() {
-        // Atrás no apaga la alarma: hay que elegir Apagar o Posponer.
+        // Atrás también pospone (antes no hacía nada y la alarma quedaba sonando).
+        enviar(AlarmaServicio.POSPONER);
     }
 
     @Override

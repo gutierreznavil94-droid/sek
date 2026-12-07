@@ -33,6 +33,7 @@ import java.util.Locale;
 /**
  * La alarma sonando: sonido en bucle (canal de alarma: suena aunque esté en No molestar o en silencio, como el reloj),
  * vibración y la pantalla completa {@link AlarmaActivity}. Sigue hasta «Apagar» o «Posponer 5 min», o 10 minutos.
+ * Salir de la pantalla sin elegir (Atrás, Inicio, Recientes) o quitar la notificación cuenta como «Posponer 5 min».
  */
 public class AlarmaServicio extends Service {
     static final String SONAR = "ar.sek.app.ALARMA_SERVICIO_SONAR";
@@ -235,6 +236,8 @@ public class AlarmaServicio extends Service {
                 .setAutoCancel(false)
                 .setContentIntent(completa)
                 .setFullScreenIntent(completa, true)
+                // Si deslizás la notificación (Android 14+ deja quitarla) o la salteás: se pospone, no sigue sonando.
+                .setDeleteIntent(posponer)
                 .addAction(0, "Posponer " + POSPONER_MIN + " min", posponer)
                 .addAction(0, "Apagar", apagar)
                 .build();
