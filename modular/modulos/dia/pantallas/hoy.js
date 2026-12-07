@@ -121,6 +121,7 @@
       at.onclick = () => { if (at.dataset.largo) { delete at.dataset.largo; return } tocarPilar(ahora, at) }
       alMantenerFn(at, () => detallePilar(ahora))
     }
+    if (SEK.ahoraLluvia) SEK.ahoraLluvia(ahora ? caja.querySelector('[data-ahora]') : null)
     for (const b of caja.querySelectorAll('.pilar-chico')) {
       const p = d.pilares[Number(b.dataset.i)]
       b.onclick = () => {

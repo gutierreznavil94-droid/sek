@@ -125,3 +125,13 @@ a.semana-dia { color: inherit; }
 .pilar-chico:not(.ok):not(.apagado)::after, .revision-fina:not(.hecha)::after, #forja-hoy .forja-chica:not(.hecho)::after, #organizacion .fr-resumen-hoy::after,
 #tablero [data-brillo='pendiente']::after { border-color: rgba(var(--papel-rgb), 0.6); animation: halo-fuerte 3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { #tablero [data-brillo='pendiente']::after { animation: none; } }
+
+/* 0.46 · «Ahora toca» épico (opción C de Navil): late como un corazón (pum-pum y pausa) en el borde y en el 今;
+   la lluvia que choca y el relámpago los dibuja ahora-lluvia.js. */
+@keyframes at-corazon { 0%, 44%, 100% { box-shadow: 0 0 4px 0 rgba(var(--papel-rgb), 0.15); } 8% { box-shadow: 0 0 26px 6px rgba(var(--papel-rgb), 0.6); }
+  16% { box-shadow: 0 0 6px 1px rgba(var(--papel-rgb), 0.2); } 26% { box-shadow: 0 0 30px 8px rgba(var(--papel-rgb), 0.7); } }
+@keyframes at-corazon-k { 0%, 44%, 100% { transform: scale(1); } 8%, 26% { transform: scale(1.12); } 16% { transform: scale(1.02); } }
+.ahora-toca { animation: at-corazon 1.3s ease-out infinite; }
+.ahora-toca .at-kanji { animation: at-corazon-k 1.3s ease-out infinite; }
+.ahora-toca.relampago { border-color: #fff; box-shadow: 0 0 40px 12px rgba(var(--papel-rgb), 0.8); animation: none; }
+@media (prefers-reduced-motion: reduce) { .ahora-toca, .ahora-toca .at-kanji { animation: none; } }

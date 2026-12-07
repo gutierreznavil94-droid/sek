@@ -6,6 +6,8 @@
 
 **Menos rojo (0.44, opción C de Navil; 0.45 brillo más intenso):** «Ahora toca» late en blanco (el rojo queda en 今 y el ✓); borde brillante que late suave (halo de papel) en los pilares chicos, la Revisión diaria, Forja y Organización, no en Dormir; Revisión diaria sin relleno rojo, rayas de Forja en gris, «今 N hoy» de Organización con borde claro. Sin el trazo de pincel de la izquierda.
 
+**«Ahora toca» épico (0.46, opción C de Navil):** late como un corazón (pum-pum cada 1,3 s, el 今 crece en cada golpe), la lluvia choca contra el borde de arriba y salpica, y cada 6–12 s cae un relámpago (destello en la pantalla y la tarjeta se ilumina). Lo hace `pantallas/ahora-lluvia.js` (`SEK.ahoraLluvia(el)`, canvas propio encima que lee la posición de la tarjeta en cada cuadro); no corre si el celu pide «reducir movimiento» o si la lluvia del tema está apagada.
+
 **Pantalla Hoy (0.27):** cada sección (Pilares, Series, Comida, Forja, 3·2·1, Hoy me toca a mí) va separada con un vidrio oscuro (el trazo de pincel de la izquierda se sacó en la 0.44) que se desvanece a la derecha (`pantallas/hoy.css`, al final).
 
 ## Lo que ofrece su ventanilla
