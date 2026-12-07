@@ -8,6 +8,8 @@
 
 **«Ahora toca» épico (0.46, opción C de Navil):** late como un corazón (pum-pum cada 1,3 s, el 今 crece en cada golpe), la lluvia choca contra el borde de arriba y salpica, y cada 6–12 s cae un relámpago (destello en la pantalla y la tarjeta se ilumina). Lo hace `pantallas/ahora-lluvia.js` (`SEK.ahoraLluvia(el)`, canvas propio encima que lee la posición de la tarjeta en cada cuadro); no corre si el celu pide «reducir movimiento» o si la lluvia del tema está apagada.
 
+**0.47 (opción A de Navil, «más tranquilo»):** sin pum-pum ni relámpago. El borde respira lento (4 s) con un rojo apenas y el 今 brilla suave; mucha más lluvia sobre la tarjeta, cada gota rebota alto en varias gotitas y algunas tienen un reflejo rojizo.
+
 **Pantalla Hoy (0.27):** cada sección (Pilares, Series, Comida, Forja, 3·2·1, Hoy me toca a mí) va separada con un vidrio oscuro (el trazo de pincel de la izquierda se sacó en la 0.44) que se desvanece a la derecha (`pantallas/hoy.css`, al final).
 
 ## Lo que ofrece su ventanilla
