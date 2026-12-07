@@ -4,7 +4,9 @@
 
 **Pantalla Hoy (0.43, pedido de Navil):** los pilares sin orden fijo. Arriba, a lo ancho, «Ahora toca» con 今 y el borde rojo que late: el pilar elegido (se guarda por día en `localStorage` `sek-ahora:<fecha>`; si no hay, el primero pendiente), con ✓ Hecho y ▶ Empezar (Entrenamiento: ✓ lo marca con su duración, ▶ abre la sesión; lo demás queda «en curso»). Abajo, los otros en tarjetas chicas: tocar un pendiente lo sube; lo hecho queda verde con ✓ y la hora (`finReal`); tocar uno hecho con extra pendiente marca el extra. «Dormir a horario» es una franja de noche fija al final (tocar = Dejo celu; mantener = ajustes de Sueño). El «hasta» de cada pilar es su hora límite (se elige al configurarlo). Se sacaron la fila de **Metas** (ahora están en Calendario) y la barra «Ahora: … hasta …» de arriba (Mi horario sigue en Calendario → 🕒). La lluvia de Hoy y Calendario es más fuerte (`temas/pantallas/lluvia.js`, PERFIL).
 
-**Pantalla Hoy (0.27):** cada sección (Pilares, Series, Comida, Forja, 3·2·1, Hoy me toca a mí) va separada con un trazo de pincel negro clarito a la izquierda y un vidrio oscuro que se desvanece a la derecha (`pantallas/hoy.css`, al final).
+**Menos rojo (0.44, opción C de Navil):** «Ahora toca» late en blanco (el rojo queda en 今 y el ✓); borde brillante que late suave (halo de papel) en los pilares chicos, la Revisión diaria, Forja y Organización, no en Dormir; Revisión diaria sin relleno rojo, rayas de Forja en gris, «今 N hoy» de Organización con borde claro. Sin el trazo de pincel de la izquierda.
+
+**Pantalla Hoy (0.27):** cada sección (Pilares, Series, Comida, Forja, 3·2·1, Hoy me toca a mí) va separada con un vidrio oscuro (el trazo de pincel de la izquierda se sacó en la 0.44) que se desvanece a la derecha (`pantallas/hoy.css`, al final).
 
 ## Lo que ofrece su ventanilla
 
